@@ -10,10 +10,10 @@ const NotFound = () => (
     <div className="container mx-auto px-4 relative z-10 text-center max-w-xl">
       <div className="text-7xl mb-4">🧭</div>
       <h1 className="text-4xl md:text-5xl font-extrabold text-slate-800 dark:text-white mb-3">
-        Esta pagina no existe
+        Esta página no existe
       </h1>
       <p className="text-slate-600 dark:text-slate-300 mb-8">
-        La direccion que abriste no corresponde a ninguna seccion de la herramienta.
+        La dirección que abriste no corresponde a ninguna seccion de la herramienta.
       </p>
       <div className="flex flex-wrap gap-3 justify-center">
         <Link

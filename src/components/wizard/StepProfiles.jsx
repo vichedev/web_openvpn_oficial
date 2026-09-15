@@ -7,6 +7,7 @@ import { clientAuthOptions } from "../../utils/mikrotikGenerator";
 import WizardLayout from "./WizardLayout";
 import { STEPS } from "./steps";
 import ClientForm from "../ClientForm";
+import FinishSession from "./FinishSession";
 
 const StepProfiles = () => {
   const { session, isV6 } = useVpnConfig();
@@ -19,7 +20,7 @@ const StepProfiles = () => {
       description="Suelta los certificados que descargaste del router: se reparten solos entre tus usuarios."
       prev={STEPS[2]}
     >
-      {/* Que produce la version elegida: se ve antes de generar nada */}
+      {/* Que produce la versión elegida: se ve antes de generar nada */}
       <div className="glass rounded-2xl px-5 py-3.5">
         <p className="text-xs text-slate-600 dark:text-slate-300">
           <span className="font-semibold">Cada perfil llevara:</span>{" "}
@@ -31,7 +32,7 @@ const StepProfiles = () => {
           </code>{" "}
           {isV6 ? (
             <span>
-              y un unico cifrado fijo — RouterOS 6 no negocia y el protocolo se fuerza a TCP.
+              y un único cifrado fijo — RouterOS 6 no negocia y el protocolo se fuerza a TCP.
             </span>
           ) : (
             <span>
@@ -42,12 +43,15 @@ const StepProfiles = () => {
             </span>
           )}{" "}
           <span className="text-slate-400 dark:text-slate-500">
-            (definido por la version elegida en el paso 1)
+            (definido por la versión elegida en el paso 1)
           </span>
         </p>
       </div>
 
       <ClientForm />
+
+      {/* Cierre del flujo: solo tiene sentido cuando ya hay perfiles. */}
+      {session.profilesGenerated && <FinishSession />}
     </WizardLayout>
   );
 };

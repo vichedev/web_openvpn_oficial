@@ -80,7 +80,7 @@ const SiteToSiteForm = () => {
           Necesitas un usuario para el enlace
         </h2>
         <p className="text-slate-600 dark:text-slate-300 max-w-xl mx-auto mb-6">
-          El router remoto se conecta como un usuario mas del servidor. Crea uno dedicado (por
+          El router remoto se conecta como un usuario más del servidor. Crea uno dedicado (por
           ejemplo <code>sucursal-norte</code>) en el paso <strong>Servidor</strong>.
         </p>
         <Link
@@ -108,9 +108,9 @@ const SiteToSiteForm = () => {
 
         <div className="p-6 space-y-6">
           <Callout tone="blue" icon="ℹ️" title="Como funciona">
-            El router remoto usa <strong>un usuario mas</strong> del servidor: mismos certificados,
+            El router remoto usa <strong>un usuario más</strong> del servidor: mismos certificados,
             mismo puerto. Crea un usuario dedicado (ej. <code>sucursal-norte</code>) en el paso
-            Servidor y selecciona aqui.
+            Servidor y selecciona aquí.
           </Callout>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -135,7 +135,7 @@ const SiteToSiteForm = () => {
             </Field>
 
             <SelectField
-              label="Autenticacion"
+              label="Autenticación"
               value={form.auth}
               onChange={(e) => setForm((f) => ({ ...f, auth: e.target.value }))}
               options={clientAuthOptions(session.routerVersion).map((v) => ({
@@ -152,7 +152,7 @@ const SiteToSiteForm = () => {
                 { value: "AES-192-CBC", label: "AES-192-CBC" },
                 { value: "AES-128-CBC", label: "AES-128-CBC" },
               ]}
-              hint="RouterOS anade el sufijo -cbc automaticamente en la v7."
+              hint="RouterOS añade el sufijo -cbc automaticamente en la v7."
             />
           </div>
 
@@ -160,7 +160,7 @@ const SiteToSiteForm = () => {
             <Toggle
               checked={form.addDefaultRoute}
               onChange={(v) => setForm((f) => ({ ...f, addDefaultRoute: v }))}
-              label="Enviar TODO el trafico del router remoto por la VPN"
+              label="Enviar TODO el tráfico del router remoto por la VPN"
               hint="Normalmente NO: en un enlace entre sucursales solo se rutean las redes internas. Activarlo saca toda la navegacion de la sucursal por el router central."
             />
             <Field
@@ -191,7 +191,7 @@ const SiteToSiteForm = () => {
       {show && (
         <ScriptBox
           title="Script para el MikroTik remoto"
-          subtitle={`Sube primero ${files.ca}, ${files.cert} y ${files.key} a Files del router remoto, y despues importa este script.`}
+          subtitle={`Sube primero ${files.ca}, ${files.cert} y ${files.key} a Files del router remoto, y después importa este script.`}
           script={script}
           fileName={`cliente-router_${username || "sucursal"}.rsc`}
           tone="sky"

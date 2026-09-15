@@ -38,8 +38,8 @@ const StepUsers = () => {
   return (
     <WizardLayout
       current="usuarios"
-      title="Anade los usuarios"
-      description="Cada persona que se conectara a la VPN. Todos comparten el mismo servidor."
+      title="Añade los usuarios"
+      description="Cada persona que se conectará a la VPN. Todos comparten el mismo servidor."
       prev={STEPS[0]}
       next={STEPS[2]}
       nextDisabled={!usersOk}

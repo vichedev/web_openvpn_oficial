@@ -5,7 +5,7 @@
 import React, { useState } from "react";
 import { generatePassword, checkPassword } from "../../utils/password";
 
-/** Etiqueta + control + pista + error de validacion. */
+/** Etiqueta + control + pista + error de validación. */
 export const Field = ({ label, hint, error, children, className = "" }) => (
   <div className={className}>
     <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
@@ -85,8 +85,8 @@ const STRENGTH_COLORS = [
 ];
 
 /**
- * Campo de contrasena con: ocultar/mostrar, generador seguro y medidor de
- * robustez. La contrasena de un usuario VPN cifra ademas su llave privada, asi
+ * Campo de contraseña con: ocultar/mostrar, generador seguro y medidor de
+ * robustez. La contraseña de un usuario VPN cifra ademas su llave privada, así
  * que conviene que sea fuerte.
  */
 export const PasswordField = ({ label = "Contrasena", value, onChange, hint, error, id }) => {
@@ -103,7 +103,7 @@ export const PasswordField = ({ label = "Contrasena", value, onChange, hint, err
             type={visible ? "text" : "password"}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="Minimo 8 caracteres"
+            placeholder="Mínimo 8 caracteres"
             autoComplete="new-password"
             className="pr-11"
             invalid={Boolean(error || (value && check.error))}
@@ -112,7 +112,7 @@ export const PasswordField = ({ label = "Contrasena", value, onChange, hint, err
             type="button"
             onClick={() => setVisible((v) => !v)}
             title={visible ? "Ocultar" : "Mostrar"}
-            aria-label={visible ? "Ocultar contrasena" : "Mostrar contrasena"}
+            aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
             className="absolute right-2 top-1/2 -translate-y-1/2 text-lg opacity-70 hover:opacity-100"
           >
             {visible ? "🙈" : "👁️"}
@@ -124,7 +124,7 @@ export const PasswordField = ({ label = "Contrasena", value, onChange, hint, err
             onChange(generatePassword(16));
             setVisible(true);
           }}
-          title="Generar una contrasena aleatoria segura"
+          title="Generar una contraseña aleatoria segura"
           className="px-3 rounded-xl text-sm font-semibold bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-sky-500/20 transition-colors whitespace-nowrap"
         >
           🎲 Generar
@@ -154,7 +154,7 @@ export const PasswordField = ({ label = "Contrasena", value, onChange, hint, err
 };
 
 /**
- * Bloque de script generado: titulo, copiar, descargar y el codigo.
+ * Bloque de script generado: titulo, copiar, descargar y el código.
  * Copiar usa el portapapeles y cae a selection manual si el navegador lo niega.
  */
 export const ScriptBox = ({ title, subtitle, script, fileName, tone = "sky", children }) => {
@@ -259,7 +259,7 @@ export const Callout = ({ tone = "blue", icon, title, children }) => {
 /**
  * Boton de copiar con confirmacion en el sitio.
  *
- * El feedback va tambien por aria-live: quien use lector de pantalla necesita
+ * El feedback va también por aria-live: quien use lector de pantalla necesita
  * enterarse de que se copio, igual que quien ve el cambio de color.
  */
 export const CopyButton = ({ value, label, title, className = "", compact = false }) => {
@@ -301,7 +301,7 @@ export const CopyButton = ({ value, label, title, className = "", compact = fals
   );
 };
 
-/** Valor monoespaciado con boton de copiar y opcion de ocultar (contrasenas). */
+/** Valor monoespaciado con boton de copiar y opción de ocultar (contraseñas). */
 export const CopyableValue = ({ value, secret = false, empty = "(no guardada)" }) => {
   const [visible, setVisible] = useState(!secret);
   if (!value) return <span className="text-xs text-slate-400 dark:text-slate-500">{empty}</span>;

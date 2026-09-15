@@ -5,7 +5,7 @@
 //  se reparten solos por nombre (certMatcher) y se descargan los perfiles en un
 //  ZIP, o uno suelto desde su fila.
 //
-//  La version de RouterOS viene de la sesion (se elige en el paso 1 y se puede
+//  La version de RouterOS viene de la sesión (se elige en el paso 1 y se puede
 //  ajustar en la barra de contexto): manda sobre el protocolo (v6 solo TCP) y
 //  sobre los algoritmos que el servidor tiene habilitados.
 // ============================================================================
@@ -54,7 +54,7 @@ const AUTH_LABELS = {
   MD5: "MD5 (debil)",
 };
 
-/** Descarga un Blob liberando despues el object URL. */
+/** Descarga un Blob liberando después el object URL. */
 function saveBlob(blob, fileName) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -66,7 +66,7 @@ function saveBlob(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/** Cabecera de paso: numero, titulo, descripcion y estado a la derecha. */
+/** Cabecera de paso: número, titulo, descripción y estado a la derecha. */
 const Step = ({ n, title, description, done, children }) => (
   <section className="glass glass-topline rounded-2xl overflow-hidden">
     <header className="flex items-start gap-4 px-5 md:px-6 py-5 border-b border-slate-200/70 dark:border-white/10">
@@ -384,7 +384,7 @@ const ClientForm = () => {
                     {(!entry.user.password || pwOpen[entry.user.id]) && (
                       <div className="mt-3 max-w-sm">
                         <Field
-                          label="Contrasena del usuario"
+                          label="Contraseña del usuario"
                           hint="No esta guardada en esta pestana. Autentica y descifra la llave."
                         >
                           <TextInput
@@ -394,7 +394,7 @@ const ClientForm = () => {
                               setPwOpen((o) => ({ ...o, [entry.user.id]: true }));
                               updateUser(entry.user.id, { password: e.target.value });
                             }}
-                            placeholder={`Contrasena de ${entry.user.name}`}
+                            placeholder={`Contraseña de ${entry.user.name}`}
                             invalid={!entry.user.password}
                           />
                         </Field>
@@ -430,7 +430,7 @@ const ClientForm = () => {
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <SelectField
-            label="Autenticacion (HMAC)"
+            label="Autenticación (HMAC)"
             value={auth}
             onChange={(e) => setOpts((o) => ({ ...o, auth: e.target.value }))}
             options={authValues.map((v) => ({ value: v, label: AUTH_LABELS[v] ?? v }))}
@@ -449,14 +449,14 @@ const ClientForm = () => {
           <Toggle
             checked={opts.embedCredentials}
             onChange={(v) => setOpts((o) => ({ ...o, embedCredentials: v }))}
-            label="Incluir usuario y contrasena dentro de cada .ovpn"
-            hint="Comodo, pero quien abra el archivo las vera. Desactivalo si vas a repartirlos por correo o mensajeria."
+            label="Incluir usuario y contraseña dentro de cada .ovpn"
+            hint="Comodo, pero quien abra el archivo las verá. Desactívalo si vas a repartirlos por correo o mensajeria."
           />
           <Toggle
             checked={opts.redirectGateway}
             onChange={(v) => setOpts((o) => ({ ...o, redirectGateway: v }))}
-            label="Enviar todo el trafico por la VPN"
-            hint="Desactivado (tunel dividido): solo va por la VPN el trafico hacia las redes que indiques."
+            label="Enviar todo el tráfico por la VPN"
+            hint="Desactivado (tunel dividido): solo va por la VPN el tráfico hacia las redes que indiques."
           />
           {!opts.redirectGateway && (
             <Field
@@ -513,7 +513,7 @@ const ClientForm = () => {
               checked={opts.includeCredentials}
               onChange={(v) => setOpts((o) => ({ ...o, includeCredentials: v }))}
               label="Incluir credenciales.csv en el ZIP"
-              hint="Tabla con usuario y contrasena de cada persona. Util para el administrador; el ZIP completo no debe reenviarse a los usuarios."
+              hint="Tabla con usuario y contraseña de cada persona. Útil para el administrador; el ZIP completo no debe reenviarse a los usuarios."
             />
           </div>
         )}
@@ -540,9 +540,9 @@ const ClientForm = () => {
                       Usuario
                     </th>
                     <th className="pb-2 pr-4 font-semibold text-slate-600 dark:text-slate-300">
-                      Contrasena
+                      Contraseña
                       <span className="block text-[11px] font-normal text-slate-400 dark:text-slate-500">
-                        tambien es su Private Key Password
+                        también es su Private Key Password
                       </span>
                     </th>
                     <th className="pb-2 font-semibold text-slate-600 dark:text-slate-300">
@@ -583,14 +583,14 @@ const ClientForm = () => {
 
             <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
               <Callout tone="blue" icon="🔑" title="Sobre la Private Key Password">
-                Es la contrasena de <strong>cada usuario</strong>, no una clave comun: MikroTik
+                Es la contraseña de <strong>cada usuario</strong>, no una clave comun: MikroTik
                 exporta la llave privada de cada persona cifrada con la suya. La de un usuario no
-                abre la llave de otro. Lo unico compartido es el certificado de la CA (
+                abre la llave de otro. Lo único compartido es el certificado de la CA (
                 <code>{names.ca}.crt</code>), que ya va dentro de cada <code>.ovpn</code>.
               </Callout>
               <Callout tone="amber" icon="🔒" title="Cuidado con el ZIP">
-                Si incluyes <code>credenciales.csv</code>, el paquete lleva las contrasenas en
-                texto plano. Guardalo tu y reparte a cada persona unicamente su archivo{" "}
+                Si incluyes <code>credenciales.csv</code>, el paquete lleva las contraseñas en
+                texto plano. Guárdalo tu y reparte a cada persona únicamente su archivo{" "}
                 <code>.ovpn</code>.
               </Callout>
             </div>

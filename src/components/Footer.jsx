@@ -8,7 +8,7 @@ import {
   FaWhatsapp,
 } from "react-icons/fa";
 
-// El asistente vive en /asistente/<paso>; el resto son paginas sueltas.
+// El asistente vive en /asistente/<paso>; el resto son páginas sueltas.
 const WIZARD_LINKS = [
   { to: "/asistente/servidor", text: "1 · Servidor" },
   { to: "/asistente/usuarios", text: "2 · Usuarios" },

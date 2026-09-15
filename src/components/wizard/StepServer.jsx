@@ -18,13 +18,13 @@ const VERSIONS = [
     id: "v6",
     label: "RouterOS 6",
     note: "Solo TCP · cifrados clasicos",
-    desc: "Un unico servidor OVPN con 'set enabled=yes'.",
+    desc: "Un único servidor OVPN con 'set enabled=yes'.",
   },
   {
     id: "v7-legacy",
     label: "RouterOS 7.0 – 7.16",
     note: "UDP/TCP · incluye 7.15 y 7.16",
-    desc: "Servidor unico con 'set enabled=yes' e incluyendo protocol=.",
+    desc: "Servidor único con 'set enabled=yes' e incluyendo protocol=.",
   },
   {
     id: "v7",
@@ -85,12 +85,12 @@ const StepServer = () => {
   const handleExport = async () => {
     const res = await Swal.fire({
       title: "Guardar perfil",
-      html: "<p>Descarga un <code>.json</code> con la configuracion y los usuarios, para retomarla mas adelante.</p>",
+      html: "<p>Descarga un <code>.json</code> con la configuración y los usuarios, para retomarla más adelante.</p>",
       icon: "question",
       showDenyButton: true,
       showCancelButton: true,
-      confirmButtonText: "Sin contrasenas",
-      denyButtonText: "Con contrasenas",
+      confirmButtonText: "Sin contraseñas",
+      denyButtonText: "Con contraseñas",
       cancelButtonText: "Cancelar",
       confirmButtonColor: "#0EA5E9",
       denyButtonColor: "#F59E0B",
@@ -130,17 +130,17 @@ const StepServer = () => {
     <WizardLayout
       current="servidor"
       title="Configura el servidor"
-      description="Se define una sola vez. Todos los usuarios se conectaran a el."
+      description="Se define una sola vez. Todos los usuarios se conectarán a el."
       next={STEPS[1]}
       nextDisabled={!serverOk}
     >
-      {/* Version de RouterOS */}
+      {/* Versión de RouterOS */}
       <section className="glass glass-topline rounded-2xl p-5 md:p-6">
         <h2 className="text-lg font-bold text-slate-800 dark:text-white mb-1">
-          Version de tu RouterOS
+          Versión de tu RouterOS
         </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          Compruebala en Winbox con <code>/system resource print</code>. Elegir mal la rama da
+          Compruébala en Winbox con <code>/system resource print</code>. Elegir mal la rama da
           error de sintaxis al importar.
         </p>
         <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -182,7 +182,7 @@ const StepServer = () => {
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <Field
-            label="IP publica o dominio"
+            label="IP pública o dominio"
             hint="Por donde se llega al MikroTik desde Internet."
             error={err("publicIp")}
             className="md:col-span-1"
@@ -197,7 +197,7 @@ const StepServer = () => {
           </Field>
           <Field
             label="Puerto"
-            hint="1194 es el estandar, pero vale cualquiera. Uno alto recibe menos escaneos automaticos."
+            hint="1194 es el estándar, pero vale cualquiera. Uno alto recibe menos escaneos automaticos."
             error={err("port")}
           >
             <div className="flex gap-2">
@@ -222,10 +222,10 @@ const StepServer = () => {
           </Field>
           <Field
             label="Protocolo"
-            hint={isV6 ? "RouterOS 6 solo admite TCP." : "UDP es mas rapido (recomendado)."}
+            hint={isV6 ? "RouterOS 6 solo admite TCP." : "UDP es más rapido (recomendado)."}
           >
             {isV6 ? (
-              <div className="input-vpn opacity-70">TCP (unico en RouterOS 6)</div>
+              <div className="input-vpn opacity-70">TCP (único en RouterOS 6)</div>
             ) : (
               <select
                 value={session.protocol}
@@ -299,7 +299,7 @@ const StepServer = () => {
           Caducidad de los certificados
         </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          Cuando caducan, la VPN deja de funcionar. Util para accesos temporales.
+          Cuando caducan, la VPN deja de funcionar. Útil para accesos temporales.
         </p>
         <div className="flex flex-col sm:flex-row sm:items-end gap-4">
           <Field label="Caduca el" error={err("validUntil")} className="sm:w-56">
@@ -333,7 +333,7 @@ const StepServer = () => {
           </div>
           {validDays >= 1 && (
             <p className="text-xs text-slate-500 dark:text-slate-400 pb-2">
-              {validDays} dias (<code>days-valid={validDays}</code>)
+              {validDays} días (<code>days-valid={validDays}</code>)
             </p>
           )}
         </div>
@@ -395,27 +395,27 @@ const StepServer = () => {
             value={session.natMode}
             onChange={(e) => updateSession({ natMode: e.target.value })}
             options={[
-              { value: "srcnat", label: "src-nat a la IP publica (recomendado)" },
+              { value: "srcnat", label: "src-nat a la IP pública (recomendado)" },
               { value: "masquerade", label: "Masquerade" },
               { value: "none", label: "No crear regla" },
             ]}
-            hint="src-nat traduce a tu IP publica, que es la unica con retorno cuando el router sale por CGNAT. La regla se coloca en la posicion 0 y solo afecta al trafico de la VPN."
+            hint="src-nat traduce a tu IP pública, que es la única con retorno cuando el router sale por CGNAT. La regla se coloca en la posicion 0 y solo afecta al tráfico de la VPN."
           />
           <SelectField
-            label="Tamano de clave"
+            label="Tamaño de clave"
             value={session.keySize}
             onChange={(e) => updateSession({ keySize: e.target.value })}
             options={[
               { value: "2048", label: "2048 bits (recomendado)" },
               { value: "4096", label: "4096 bits (firma lenta)" },
             ]}
-            hint="En routers pequenos, 4096 puede tardar varios minutos."
+            hint="En routers pequeños, 4096 puede tardar varios minutos."
           />
           <div className="md:col-span-2">
             <Toggle
               checked={session.persistPasswords}
               onChange={(v) => updateSession({ persistPasswords: v })}
-              label="Recordar las contrasenas en esta pestana"
+              label="Recordar las contraseñas en esta pestana"
               hint="Si lo desactivas viven solo en memoria: al recargar se pierden."
             />
           </div>

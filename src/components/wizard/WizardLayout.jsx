@@ -3,16 +3,17 @@
 //
 //  Cuatro pasos en orden: Servidor -> Usuarios -> Scripts -> Perfiles.
 //  A la izquierda, la navegacion con el estado de cada paso; a la derecha, el
-//  contenido. En movil la navegacion pasa a una fila superior.
+//  contenido. En móvil la navegacion pasa a una fila superior.
 //
 //  Cada paso es una URL propia (/asistente/servidor, /asistente/usuarios...),
-//  asi el boton "atras" del navegador y los enlaces directos funcionan.
+//  así el boton "atras" del navegador y los enlaces directos funcionan.
 // ============================================================================
 import React from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useVpnConfig } from "../../hooks/useVpnConfig";
 import { STEPS, useStepState } from "./steps";
+import { FinishSessionLink } from "./FinishSession";
 
 
 const StepIcon = ({ n, done, active }) => (
@@ -30,7 +31,7 @@ const StepIcon = ({ n, done, active }) => (
   </span>
 );
 
-/** Resumen permanente de la configuracion, visible en todos los pasos. */
+/** Resumen permanente de la configuración, visible en todos los pasos. */
 const SummaryCard = () => {
   const { session, users, names, isV6, net } = useVpnConfig();
   const proto = isV6 ? "TCP" : session.protocol.toUpperCase();
@@ -146,8 +147,9 @@ const WizardLayout = ({ current, title, description, children, next, prev, nextD
               </ol>
             </nav>
 
-            <div className="hidden lg:block">
+            <div className="hidden lg:block space-y-3">
               <SummaryCard />
+              <FinishSessionLink />
             </div>
           </aside>
 
@@ -192,8 +194,9 @@ const WizardLayout = ({ current, title, description, children, next, prev, nextD
               </div>
             )}
 
-            <div className="lg:hidden mt-6">
+            <div className="lg:hidden mt-6 space-y-3">
               <SummaryCard />
+              <FinishSessionLink />
             </div>
           </div>
         </div>

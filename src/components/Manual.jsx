@@ -33,7 +33,7 @@ const STEPS = [
     icon: "🖥️",
     title: "Paso 1 · Servidor",
     body: [
-      "Elige la versión de tu RouterOS y completa los datos. Compruébala en Winbox con /system resource print y mira la línea «version»: elegir la rama equivocada da error de sintaxis al importar el script.",
+      "Elige la versión de tu RouterOS y completa los datos. Compruébala en Winbox con /system resource print y mira la línea «version» (así, en inglés, como la muestra el router): elegir la rama equivocada da error de sintaxis al importar el script.",
     ],
     list: [
       "RouterOS 6 — solo TCP, cifrados clásicos, un único servidor OVPN.",

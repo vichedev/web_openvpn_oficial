@@ -2,7 +2,7 @@
 //  UserManager — usuarios de UN MISMO servidor OpenVPN.
 //
 //  Todos los usuarios de la lista se conectan al mismo servidor del MikroTik:
-//  comparten CA, perfil PPP, pool y puerto. Lo unico propio de cada uno es su
+//  comparten CA, perfil PPP, pool y puerto. Lo único propio de cada uno es su
 //  certificado (firmado por esa CA) y su /ppp secret.
 // ============================================================================
 import React, { useState } from "react";
@@ -31,7 +31,7 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
     if (pwCheck.error) return setError(pwCheck.error);
 
     const res = onAdd({ name: cleanName, password: draft.password });
-    if (!res?.ok) return setError(res?.error || "No se pudo anadir el usuario.");
+    if (!res?.ok) return setError(res?.error || "No se pudo añadir el usuario.");
     setDraft({ name: "", password: "" });
   };
 
@@ -46,8 +46,8 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
         </h2>
       </div>
       <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-        Anade tantos usuarios como necesites: <strong>todos se conectan al mismo servidor</strong>{" "}
-        y al mismo puerto, cada uno con su propio certificado y su contrasena.
+        Añade tantos usuarios como necesites: <strong>todos se conectan al mismo servidor</strong>{" "}
+        y al mismo puerto, cada uno con su propio certificado y su contraseña.
       </p>
 
       {/* --- Alta de usuario --- */}
@@ -74,10 +74,10 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
             />
           </Field>
           <PasswordField
-            label="Contrasena del usuario"
+            label="Contraseña del usuario"
             value={draft.password}
             onChange={(v) => setDraft((d) => ({ ...d, password: v }))}
-            hint="Autentica al usuario y cifra su llave privada. Minimo 8 caracteres."
+            hint="Autentica al usuario y cifra su llave privada. Mínimo 8 caracteres."
           />
         </div>
 
@@ -90,7 +90,7 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
             type="submit"
             className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-emerald-500/30 transition-all"
           >
-            ➕ Anadir usuario
+            ➕ Añadir usuario
           </button>
           <button
             type="button"
@@ -110,7 +110,7 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
       {/* --- Lista de usuarios --- */}
       {users.length === 0 ? (
         <Callout tone="amber" icon="👤" title="Aun no hay usuarios">
-          Anade al menos uno para que el script cree sus certificados. Puedes anadir mas en
+          Añade al menos uno para que el script cree sus certificados. Puedes añadir más en
           cualquier momento sin tocar el servidor ni a los usuarios ya creados.
         </Callout>
       ) : (
@@ -145,7 +145,7 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
                         )}
                         {check.error && (
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300">
-                            ⚠ contrasena no valida
+                            ⚠ contraseña no valida
                           </span>
                         )}
                       </div>
@@ -155,14 +155,14 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
                       </p>
 
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                        <span className="text-slate-500 dark:text-slate-400">Contrasena:</span>
+                        <span className="text-slate-500 dark:text-slate-400">Contraseña:</span>
                         <CopyableValue value={u.password} secret />
                       </div>
 
                       {editingId === u.id && (
                         <div className="mt-3 max-w-md">
                           <PasswordField
-                            label="Nueva contrasena"
+                            label="Nueva contraseña"
                             value={u.password}
                             onChange={(v) => onUpdate(u.id, { password: v, deployed: false })}
                             hint="Al cambiarla hay que volver a generar el script y el .ovpn de este usuario."

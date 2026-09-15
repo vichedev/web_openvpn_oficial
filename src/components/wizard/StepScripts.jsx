@@ -2,8 +2,8 @@
 //  Paso 3 — Scripts para el MikroTik.
 //
 //  Cuatro artefactos, cada uno con su momento:
-//    · Servidor + usuarios : la primera vez, o si cambio la configuracion.
-//    · Anadir usuarios     : altas posteriores, sin tocar el servidor.
+//    · Servidor + usuarios : la primera vez, o si cambio la configuración.
+//    · Añadir usuarios     : altas posteriores, sin tocar el servidor.
 //    · Comprobar la VPN    : diagnostico de solo lectura.
 //    · Revocar             : cortar el acceso de alguien.
 // ============================================================================
@@ -45,12 +45,12 @@ const StepScripts = () => {
 
   const TABS = [
     { id: "full", label: "Servidor + usuarios", hint: `${users.length} usuario(s)` },
-    { id: "add", label: "Anadir usuarios", hint: `${pendingUsers.length} pendiente(s)` },
+    { id: "add", label: "Añadir usuarios", hint: `${pendingUsers.length} pendiente(s)` },
     { id: "check", label: "Comprobar la VPN", hint: "solo lectura" },
     { id: "revoke", label: "Revocar acceso", hint: "cortar a un usuario" },
   ];
 
-  /** Al descargar/copiar el script de instalacion, la sesion pasa a "aplicado". */
+  /** Al descargar/copiar el script de instalación, la sesión pasa a "aplicado". */
   const markApplied = () => {
     markServerDeployed();
     markUsersDeployed(users.map((u) => u.id));
@@ -62,7 +62,7 @@ const StepScripts = () => {
     <WizardLayout
       current="scripts"
       title="Aplica los scripts en el router"
-      description="Descarga el .rsc, subelo a Files e importalo desde la terminal."
+      description="Descarga el .rsc, súbelo a Files e impórtalo desde la terminal."
       prev={STEPS[1]}
       next={STEPS[3]}
     >
@@ -109,24 +109,24 @@ const StepScripts = () => {
         (pendingUsers.length > 0 ? (
           <div onClickCapture={markApplied}>
             <ScriptBox
-              title={`Anadir ${pendingUsers.length} usuario(s)`}
+              title={`Añadir ${pendingUsers.length} usuario(s)`}
               subtitle="Reutiliza la CA y el perfil que ya existen. No toca el servidor ni a los usuarios que ya funcionan: quien este conectado no se entera."
               script={addScript}
-              fileName={`anadir-usuarios_${names.vpn}.rsc`}
+              fileName={`añadir-usuarios_${names.vpn}.rsc`}
               tone="emerald"
             />
           </div>
         ) : (
           <Callout tone="blue" icon="✅" title="No hay usuarios pendientes">
             Todos los usuarios de la lista ya se incluyeron en un script. Si anades uno nuevo en el
-            paso anterior, aparecera aqui.
+            paso anterior, aparecera aquí.
           </Callout>
         ))}
 
       {tab === "check" && (
         <ScriptBox
           title="Comprobar la VPN"
-          subtitle="Solo lee: no cambia nada del router. Revisa certificados, pool, perfil, servidor, usuarios, sesiones, firewall y NAT, y escribe un informe. Ejecutalo con un cliente conectado."
+          subtitle="Solo lee: no cambia nada del router. Revisa certificados, pool, perfil, servidor, usuarios, sesiones, firewall y NAT, y escribe un informe. Ejecútalo con un cliente conectado."
           script={diagnosticScript}
           fileName={`diagnostico_${names.vpn}.rsc`}
           tone="emerald"
@@ -156,8 +156,8 @@ const StepScripts = () => {
           {revokeTarget ? (
             <>
               <Callout tone="rose" icon="🚫" title="Esto corta el acceso en el router">
-                Borra su <code>/ppp secret</code>, cierra su sesion activa y elimina su
-                certificado. El <code>.ovpn</code> que ya tenga esa persona dejara de autenticar.
+                Borra su <code>/ppp secret</code>, cierra su sesión activa y elimina su
+                certificado. El <code>.ovpn</code> que ya tenga esa persona dejará de autenticar.
               </Callout>
               <ScriptBox
                 title={`Revocar a ${revokeTarget}`}
@@ -175,11 +175,11 @@ const StepScripts = () => {
         </div>
       )}
 
-      {/* Instrucciones de aplicacion */}
+      {/* Instrucciones de aplicación */}
       {tab !== "check" && tab !== "revoke" && (
         <Callout tone="amber" icon="📁" title="Como aplicarlo">
           <ol className="space-y-2 list-decimal list-inside">
-            <li>Descarga el <code>.rsc</code> y subelo a <strong>Files</strong> en WinBox/WebFig.</li>
+            <li>Descarga el <code>.rsc</code> y súbelo a <strong>Files</strong> en WinBox/WebFig.</li>
             <li>
               En <strong>New Terminal</strong>:
               <pre className="mt-1 bg-amber-100 dark:bg-amber-950/50 rounded px-3 py-2 text-xs overflow-x-auto">
@@ -187,12 +187,12 @@ const StepScripts = () => {
                   /import file-name=
                   {tab === "full"
                     ? `servidor-openvpn_${names.vpn}.rsc`
-                    : `anadir-usuarios_${names.vpn}.rsc`}
+                    : `añadir-usuarios_${names.vpn}.rsc`}
                 </code>
               </pre>
-              Importar es mas fiable que pegar: el script lleva bloques <code>:if</code>.
+              Importar es más fiable que pegar: el script lleva bloques <code>:if</code>.
             </li>
-            <li>Espera al firmado de certificados (1-3 min por usuario en routers pequenos).</li>
+            <li>Espera al firmado de certificados (1-3 min por usuario en routers pequeños).</li>
             <li>
               En <strong>Files</strong> descarga <code>{names.ca}.crt</code> y, de cada usuario, su
               par:
@@ -208,13 +208,13 @@ const StepScripts = () => {
         </Callout>
       )}
 
-      {/* Site-to-site: es configuracion del router, por eso vive en este paso */}
+      {/* Site-to-site: es configuración del router, por eso vive en este paso */}
       {users.length > 0 && (
         <details className="glass rounded-2xl p-5">
           <summary className="cursor-pointer font-bold text-slate-800 dark:text-white">
             Enlazar otro MikroTik (site-to-site)
             <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
-              opcional — conecta una sucursal como un usuario mas
+              opcional — conecta una sucursal como un usuario más
             </span>
           </summary>
           <div className="mt-5">

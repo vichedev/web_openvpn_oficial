@@ -1,9 +1,9 @@
 // ============================================================================
-//  useVpnConfig — todo lo que se deduce de la sesion, en un solo sitio.
+//  useVpnConfig — todo lo que se deduce de la sesión, en un solo sitio.
 //
 //  Antes esta logica vivia dentro del componente gigante de la seccion
 //  "Servidor". Al partir el flujo en pasos, cada uno necesita las mismas
-//  cuentas (validacion, nombres de objetos, scripts), asi que se extraen aqui.
+//  cuentas (validación, nombres de objetos, scripts), así que se extraen aquí.
 // ============================================================================
 import { useMemo } from "react";
 import {
@@ -30,7 +30,7 @@ export function toISODate(date) {
   return new Date(date.getTime() - off * 60000).toISOString().slice(0, 10);
 }
 
-/** Fecha de hoy + n dias, en YYYY-MM-DD. */
+/** Fecha de hoy + n días, en YYYY-MM-DD. */
 export function addDaysISO(n) {
   const d = new Date();
   d.setDate(d.getDate() + n);
@@ -38,11 +38,11 @@ export function addDaysISO(n) {
 }
 
 export const VALID_PRESETS = [
-  { label: "30 dias", days: 30 },
-  { label: "90 dias", days: 90 },
-  { label: "1 ano", days: 365 },
-  { label: "5 anos", days: 1825 },
-  { label: "10 anos", days: 3650 },
+  { label: "30 días", days: 30 },
+  { label: "90 días", days: 90 },
+  { label: "1 año", days: 365 },
+  { label: "5 años", days: 1825 },
+  { label: "10 años", days: 3650 },
 ];
 
 export function useVpnConfig() {
@@ -70,7 +70,7 @@ export function useVpnConfig() {
   // del asistente sepa si esta completo por si mismo.
   const serverErrors = useMemo(() => {
     const e = {};
-    if (!session.publicIp.trim()) e.publicIp = "Indica la IP publica o el dominio del MikroTik.";
+    if (!session.publicIp.trim()) e.publicIp = "Indica la IP pública o el dominio del MikroTik.";
     else if (!isValidHost(session.publicIp.trim()))
       e.publicIp = "No parece una IPv4 ni un dominio valido (ej. 181.188.203.190 o vpn.midominio.ec).";
 
@@ -94,11 +94,11 @@ export function useVpnConfig() {
   }, [session, net, validDays]);
 
   const userErrors = useMemo(() => {
-    if (!users.length) return { users: "Anade al menos un usuario al servidor." };
+    if (!users.length) return { users: "Añade al menos un usuario al servidor." };
     const bad = users.find((u) => checkPassword(u.password || "").error);
     if (bad)
       return {
-        users: `La contrasena de "${bad.name}" no es valida: ${checkPassword(bad.password || "").error}`,
+        users: `La contraseña de "${bad.name}" no es valida: ${checkPassword(bad.password || "").error}`,
       };
     return {};
   }, [users]);
@@ -111,15 +111,15 @@ export function useVpnConfig() {
     const w = [];
     if (session.publicIp && isValidIp(session.publicIp) && isPrivateIp(session.publicIp))
       w.push(
-        `${session.publicIp} es una IP privada. Si el MikroTik esta detras de un modem, tendras que redirigir el puerto ${session.port} hacia el router.`
+        `${session.publicIp} es una IP privada. Si el MikroTik esta detras de un modem, tendrás que redirigir el puerto ${session.port} hacia el router.`
       );
     if (session.natMode === "srcnat" && session.publicIp && !isValidIp(session.publicIp))
       w.push(
-        "Has indicado un dominio, no una IP. RouterOS necesita una IP en to-addresses, asi que el script usara masquerade. Escribe la IP publica fija si la tienes."
+        "Has indicado un dominio, no una IP. RouterOS necesita una IP en to-addresses, así que el script usará masquerade. Escribe la IP pública fija si la tienes."
       );
     if (session.natMode === "masquerade")
       w.push(
-        "Masquerade traduce a la IP de la interfaz de salida. Si tu IP publica esta en la interfaz 'lo' y sales por CGNAT, esa IP no tiene retorno: usa src-nat."
+        "Masquerade traduce a la IP de la interfaz de salida. Si tu IP pública esta en la interfaz 'lo' y sales por CGNAT, esa IP no tiene retorno: usa src-nat."
       );
     if (isV6 && session.protocol === "udp")
       w.push("RouterOS 6 solo soporta TCP en OpenVPN: el script forzara TCP.");
@@ -150,7 +150,7 @@ export function useVpnConfig() {
     () => users.map((u) => ({ name: u.name, password: u.password })),
     [users]
   );
-  // Los "nuevos" son los que aun no se han incluido en ningun script.
+  // Los "nuevos" son los que aún no se han incluido en ningun script.
   const pendingUsers = useMemo(() => users.filter((u) => !u.deployed), [users]);
 
   const fullScript = useMemo(
@@ -182,7 +182,7 @@ export function useVpnConfig() {
     [session, isV6, net]
   );
 
-  /** Script de revocacion para los usuarios indicados. */
+  /** Script de revocación para los usuarios indicados. */
   const buildRevokeScript = (targets) =>
     generateRevokeUsersScript({
       routerVersion: session.routerVersion,
