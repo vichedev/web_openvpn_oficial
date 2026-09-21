@@ -11,6 +11,7 @@ import {
 import { useVpnConfig, addDaysISO, VALID_PRESETS } from "../../hooks/useVpnConfig";
 import WizardLayout from "./WizardLayout";
 import { STEPS } from "./steps";
+import WanPicker from "./WanPicker";
 import { Field, TextInput, SelectField, Toggle, Callout } from "../ui/FormBits";
 
 const VERSIONS = [
@@ -238,6 +239,33 @@ const StepServer = () => {
             )}
           </Field>
         </div>
+      </section>
+
+      {/* Salida a Internet: obligatoria en las reglas de NAT desde RouterOS 7.24 */}
+      <section className="glass glass-topline rounded-2xl p-5 md:p-6">
+        <h2 className="text-lg font-bold text-slate-800 dark:text-white mb-1">
+          Salida a Internet
+        </h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
+          Por qué interfaz sale el tráfico de la VPN hacia Internet. RouterOS 7.24 y posteriores
+          exigen indicarlo en la regla de NAT. El script comprueba que exista antes de crear nada.
+        </p>
+        <Field
+          label="Interfaz o lista de salida"
+          hint={
+            session.wanType === "list"
+              ? "Recomendado: una lista sigue funcionando si cambias el puerto WAN o añades otro enlace. Debe existir y tener la interfaz de Internet dentro."
+              : "Nombre exacto, tal como aparece en Winbox → Interfaces."
+          }
+          error={err("wanName")}
+        >
+          <WanPicker
+            wanType={session.wanType}
+            wanName={session.wanName}
+            onChange={update}
+            invalid={Boolean(err("wanName"))}
+          />
+        </Field>
       </section>
 
       {/* Red de la VPN */}

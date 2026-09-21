@@ -90,6 +90,15 @@ export function useVpnConfig() {
       e.dns = "Ningun DNS valido. Escribe IPs separadas por coma (ej. 8.8.8.8,1.1.1.1).";
 
     if (validDays < 1) e.validUntil = "La fecha de caducidad debe ser posterior a hoy.";
+
+    // RouterOS 7.24+ exige indicar por que interfaz sale el NAT.
+    if (!String(session.wanName ?? "").trim())
+      e.wanName =
+        session.wanType === "interface"
+          ? "Indica la interfaz de salida a Internet (ej. ether1, pppoe-out1)."
+          : "Indica la lista de interfaces de salida (normalmente WAN).";
+    else if (/["\\$]/.test(session.wanName))
+      e.wanName = "El nombre no puede llevar comillas, barras ni $.";
     return e;
   }, [session, net, validDays]);
 
@@ -142,6 +151,8 @@ export function useVpnConfig() {
       daysValid: validDays,
       natMode: session.natMode,
       keySize: session.keySize,
+      wanType: session.wanType,
+      wanName: session.wanName,
     }),
     [session, isV6, net, validDays]
   );

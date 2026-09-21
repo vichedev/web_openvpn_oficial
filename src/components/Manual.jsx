@@ -41,6 +41,7 @@ const STEPS = [
       "RouterOS 7.17+ — multi-instancia: varias VPN independientes por router.",
       "IP pública o dominio, puerto y protocolo. El botón 🎲 del puerto sortea uno entre 10000 y 49151, fuera de los puertos conocidos y del rango que usa el propio router.",
       "Red VPN: el rango privado que se repartirá entre los usuarios. El botón 🎲 sortea una red /24 privada evitando las típicas de casa (192.168.0/1/88), que chocarían con la LAN de quien se conecte.",
+      "Salida a Internet: por qué interfaz sale el tráfico de la VPN. RouterOS 7.24+ exige indicarlo en la regla de NAT. Elígela en el desplegable (listas como «WAN» o interfaces como ether1, pppoe-out1, lte1) o escribe cualquier otro nombre e indica si es Lista o Interfaz. Lo recomendado es la lista «WAN» (la de fábrica). El script comprueba que exista antes de crear nada.",
       "Caducidad de los certificados: útil para dar accesos temporales.",
     ],
     note: "El gateway y el pool se calculan solos a partir de la red. El pool arranca en la primera dirección utilizable, justo detrás del gateway (red 10.10.10.0/24 → gateway 10.10.10.1, pool 10.10.10.2-10.10.10.254).",

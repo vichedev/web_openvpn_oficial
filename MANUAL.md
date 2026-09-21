@@ -63,7 +63,15 @@ el panel de resumen muestra siempre la configuración actual.
 3. **Red VPN** — el rango privado que se reparte entre los usuarios. El botón 🎲
    sortea una red `/24` privada evitando las típicas de casa (`192.168.0/1/88`),
    que chocarían con la LAN de quien se conecta.
-4. **Caducidad** de los certificados, con presets de 30 días a 10 años.
+4. **Salida a Internet** — la interfaz por la que sale el tráfico de la VPN.
+   **RouterOS 7.24+ exige indicarla** en la regla de NAT (`out-interface-list`
+   u `out-interface`). Se elige en un desplegable con las listas (`WAN`, `WAN1`…)
+   y las interfaces habituales (`ether1`, `pppoe-out1`, `sfp-sfpplus1`, `lte1`…),
+   o se escribe cualquier otro nombre; en ese caso indica si es *Lista* o
+   *Interfaz*. Lo recomendado es la lista `WAN` (la de fábrica). El script comprueba al
+   principio que exista y que la lista no esté vacía: si no, se detiene con un
+   error claro **antes** de crear certificados o tocar el firewall.
+5. **Caducidad** de los certificados, con presets de 30 días a 10 años.
 
 En **Ajustes avanzados** (plegado) están el nombre de la VPN, el gateway, el
 pool, el modo de NAT y el tamaño de clave. Los valores por defecto sirven.

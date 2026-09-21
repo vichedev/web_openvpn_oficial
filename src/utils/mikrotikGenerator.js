@@ -57,7 +57,71 @@ export const VPN_DEFAULTS = {
   natMode: "srcnat",
   keySize: "2048",
   daysValid: 3650,
+  // Interfaz por la que sale Internet. Por defecto la LISTA "WAN", que es la
+  // que crea la configuracion de fabrica de MikroTik.
+  wanType: "list", // list | interface
+  wanName: "WAN",
 };
+
+// ============================================================================
+//  Interfaz de salida a Internet
+// ============================================================================
+
+/**
+ * Describe por donde sale Internet, para la regla de NAT.
+ *
+ * RouterOS 7.24+ exige indicarlo en las reglas de srcnat. Se puede dar una
+ * LISTA de interfaces (out-interface-list, recomendado: sigue funcionando si
+ * cambias el puerto WAN o anades un segundo enlace) o una interfaz concreta
+ * (out-interface: ether1, pppoe-out1, sfp-sfpplus1...).
+ *
+ * @returns {{type:"list"|"interface", name:string, param:string, label:string}}
+ */
+export function wanSpec(wanType = VPN_DEFAULTS.wanType, wanName = VPN_DEFAULTS.wanName) {
+  const type = wanType === "interface" ? "interface" : "list";
+  const name = String(wanName ?? "").trim() || (type === "list" ? "WAN" : "ether1");
+  const safe = escapeRos(name);
+  return type === "list"
+    ? {
+        type,
+        name,
+        param: `out-interface-list="${safe}"`,
+        label: `la lista de interfaces "${name}"`,
+      }
+    : {
+        type,
+        name,
+        param: `out-interface="${safe}"`,
+        label: `la interfaz "${name}"`,
+      };
+}
+
+/**
+ * Comprueba en el router que la interfaz (o lista) de salida existe, y para
+ * el script con un error claro si no. Se ejecuta ANTES de crear nada.
+ */
+function wanCheckBlock(wan) {
+  const safe = escapeRos(wan.name);
+  if (wan.type === "list") {
+    return [
+      `:if ([:len [/interface list find name="${safe}"]] = 0) do={`,
+      `  :error "No existe la lista de interfaces '${safe}'. Creala en Interfaces > Interface List (y anade tu puerto WAN), o indica en la web la interfaz concreta de salida."`,
+      "}",
+      `:if ([:len [/interface list member find list="${safe}"]] = 0) do={`,
+      `  :error "La lista '${safe}' esta vacia: anade tu interfaz de salida a Internet en Interfaces > Interface List > Members."`,
+      "}",
+      `:put "Salida a Internet: lista '${safe}' OK."`,
+      "",
+    ];
+  }
+  return [
+    `:if ([:len [/interface find name="${safe}"]] = 0) do={`,
+    `  :error "No existe la interfaz '${safe}'. Revisa el nombre exacto en Interfaces (ej. ether1, pppoe-out1)."`,
+    "}",
+    `:put "Salida a Internet: interfaz '${safe}' OK."`,
+    "",
+  ];
+}
 
 /** Tamano maximo del pool que autogeneramos (aunque la red sea enorme). */
 const MAX_POOL_HOSTS = 254;
@@ -382,9 +446,12 @@ export function generateServerScript({
   daysValid = VPN_DEFAULTS.daysValid,
   natMode = VPN_DEFAULTS.natMode,
   keySize = VPN_DEFAULTS.keySize,
+  wanType = VPN_DEFAULTS.wanType,
+  wanName = VPN_DEFAULTS.wanName,
 } = {}) {
   const isV6 = routerVersion === "v6";
   const names = resolveNames({ routerVersion, vpnName });
+  const wan = wanSpec(wanType, wanName);
   const finalProto = isV6
     ? "tcp"
     : String(proto || "udp").toLowerCase() === "tcp"
@@ -414,7 +481,15 @@ export function generateServerScript({
     `Puerto ${portNum}/${finalProto.toUpperCase()}   Red VPN ${network}   Validez ${days} dias`,
     `Un unico servidor OVPN atiende a TODOS los usuarios (${users.length} en este script).`,
     "Reejecutable: la infraestructura solo se crea la primera vez.",
+    `Salida a Internet por ${wan.label}.`,
   ]);
+
+  // --- 0. Comprobacion previa -----------------------------------------------
+  // La regla de NAT indica por que interfaz sale el trafico (RouterOS 7.24+
+  // lo exige). Si esa interfaz o lista no existe, se para AQUI, antes de crear
+  // certificados o tocar el firewall: mejor un error claro que media VPN.
+  L.push("# --- 0. COMPROBACION PREVIA: interfaz de salida a Internet ---");
+  L.push(...wanCheckBlock(wan));
 
   // --- 1. CA del servidor ----------------------------------------------------
   L.push("# --- 1. AUTORIDAD CERTIFICADORA (solo si aun no existe) ---");
@@ -539,14 +614,15 @@ export function generateServerScript({
       L.push("# Solo es correcto si esa interfaz tiene una IP con retorno.");
     }
     L.push(
-      `/ip firewall nat add chain=srcnat action=masquerade src-address=${safeNet} comment="${names.nat}"`
+      `/ip firewall nat add chain=srcnat action=masquerade src-address=${safeNet} ${wan.param} comment="${names.nat}"`
     );
   } else {
     L.push(`# src-nat a ${host}: es la IP que el ISP enruta de vuelta hacia este`);
     L.push("# router, aunque este configurada en la interfaz 'lo' y la salida sea");
     L.push("# un enganche CGNAT.");
+    L.push(`# Sale por ${wan.label} (RouterOS 7.24+ exige indicar la interfaz).`);
     L.push(
-      `/ip firewall nat add chain=srcnat action=src-nat to-addresses=${host} src-address=${safeNet} comment="${names.nat}"`
+      `/ip firewall nat add chain=srcnat action=src-nat to-addresses=${host} src-address=${safeNet} ${wan.param} comment="${names.nat}"`
     );
   }
 

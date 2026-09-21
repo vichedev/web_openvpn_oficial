@@ -37,6 +37,8 @@ const emptySession = {
   dns: VPN_DEFAULTS.dns,
   natMode: VPN_DEFAULTS.natMode, // srcnat | masquerade | none
   keySize: VPN_DEFAULTS.keySize,
+  wanType: VPN_DEFAULTS.wanType, // list | interface
+  wanName: VPN_DEFAULTS.wanName, // "WAN", "ether1", "pppoe-out1"...
   validUntil: "", // YYYY-MM-DD; vacio = hoy + 10 anios
 
   // --- USUARIOS de ese servidor ---
@@ -110,6 +112,8 @@ function migrate(saved) {
     keySize: ["1024", "2048", "4096"].includes(String(saved.keySize))
       ? String(saved.keySize)
       : emptySession.keySize,
+    wanType: saved.wanType === "interface" ? "interface" : "list",
+    wanName: pickString(saved.wanName, emptySession.wanName) || emptySession.wanName,
     validUntil: pickString(saved.validUntil, ""),
     persistPasswords: saved.persistPasswords !== false,
   };

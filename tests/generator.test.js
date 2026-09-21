@@ -533,7 +533,7 @@ test("el modo src-nat explicito genera la regla que el usuario espera", () => {
   });
   assert.ok(
     script.includes(
-      '/ip firewall nat add chain=srcnat action=src-nat to-addresses=177.234.251.34 src-address=10.4.4.0/24 comment="OpenVPN-Web-NAT-vpn1"'
+      '/ip firewall nat add chain=srcnat action=src-nat to-addresses=177.234.251.34 src-address=10.4.4.0/24 out-interface-list="WAN" comment="OpenVPN-Web-NAT-vpn1"'
     )
   );
 });
@@ -548,7 +548,7 @@ test("el NAT usa SIEMPRE src-nat a la IP publica indicada", () => {
   });
   assert.ok(
     script.includes(
-      '/ip firewall nat add chain=srcnat action=src-nat to-addresses=177.234.251.34 src-address=10.4.4.0/24 comment="OpenVPN-Web-NAT-vpn1"'
+      '/ip firewall nat add chain=srcnat action=src-nat to-addresses=177.234.251.34 src-address=10.4.4.0/24 out-interface-list="WAN" comment="OpenVPN-Web-NAT-vpn1"'
     ),
     "debe emitir src-nat con la IP publica"
   );
@@ -596,4 +596,86 @@ test("las reglas de firewall y NAT quedan todas en la posicion 0", () => {
       `${comentario} deberia moverse a destination=0`
     );
   }
+});
+
+test("la regla de NAT indica la interfaz de salida (obligatorio en RouterOS 7.24+)", () => {
+  const conLista = generateServerScript({
+    routerVersion: "v7",
+    vpnName: "vpn1",
+    publicIp: "177.234.251.34",
+    users: USERS,
+    network: "10.4.4.0/24",
+    wanType: "list",
+    wanName: "WAN",
+  });
+  assert.ok(
+    conLista.includes(
+      '/ip firewall nat add chain=srcnat action=src-nat to-addresses=177.234.251.34 src-address=10.4.4.0/24 out-interface-list="WAN"'
+    )
+  );
+
+  const conInterfaz = generateServerScript({
+    routerVersion: "v7",
+    vpnName: "vpn1",
+    publicIp: "177.234.251.34",
+    users: USERS,
+    network: "10.4.4.0/24",
+    wanType: "interface",
+    wanName: "ether1",
+  });
+  assert.ok(conInterfaz.includes('src-address=10.4.4.0/24 out-interface="ether1"'));
+  assert.ok(!conInterfaz.includes("out-interface-list"));
+
+  // Masquerade tambien la lleva.
+  const masq = generateServerScript({
+    routerVersion: "v7",
+    publicIp: "1.2.3.4",
+    users: USERS,
+    natMode: "masquerade",
+    wanType: "interface",
+    wanName: "pppoe-out1",
+  });
+  assert.ok(masq.includes('action=masquerade') && masq.includes('out-interface="pppoe-out1"'));
+});
+
+test("por defecto sale por la lista WAN", () => {
+  const script = generateServerScript({ routerVersion: "v7", users: USERS, publicIp: "1.2.3.4" });
+  assert.ok(script.includes('out-interface-list="WAN"'));
+});
+
+test("el script comprueba que la interfaz existe ANTES de crear nada", () => {
+  const script = generateServerScript({
+    routerVersion: "v7",
+    users: USERS,
+    publicIp: "1.2.3.4",
+    wanType: "list",
+    wanName: "WAN",
+  });
+  const check = script.indexOf('/interface list find name="WAN"');
+  const primeraCa = script.indexOf("/certificate add");
+  assert.ok(check > 0, "falta la comprobacion de la lista");
+  assert.ok(check < primeraCa, "la comprobacion debe ir antes de crear certificados");
+  // Lista vacia tambien es un error: la regla no coincidiria con nada.
+  assert.ok(script.includes('/interface list member find list="WAN"'));
+
+  const iface = generateServerScript({
+    routerVersion: "v7",
+    users: USERS,
+    publicIp: "1.2.3.4",
+    wanType: "interface",
+    wanName: "ether1",
+  });
+  assert.ok(iface.includes(':if ([:len [/interface find name="ether1"]] = 0) do={'));
+  assert.ok(iface.includes(":error"));
+});
+
+test("el nombre de la interfaz se escapa (no admite inyeccion)", () => {
+  const script = generateServerScript({
+    routerVersion: "v7",
+    users: USERS,
+    publicIp: "1.2.3.4",
+    wanType: "interface",
+    wanName: 'ether1"; /system reset-configuration',
+  });
+  assert.ok(!/\n\s*\/system reset-configuration/.test(script));
 });
