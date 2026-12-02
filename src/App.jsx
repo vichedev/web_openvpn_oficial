@@ -13,6 +13,7 @@ const StepServer = lazy(() => import("./components/wizard/StepServer"));
 const StepUsers = lazy(() => import("./components/wizard/StepUsers"));
 const StepScripts = lazy(() => import("./components/wizard/StepScripts"));
 const StepProfiles = lazy(() => import("./components/wizard/StepProfiles"));
+const AddClients = lazy(() => import("./components/clientes/AddClients"));
 const Features = lazy(() => import("./components/Features"));
 const Downloads = lazy(() => import("./components/Downloads"));
 const Manual = lazy(() => import("./components/Manual"));
@@ -44,6 +45,16 @@ function App() {
                   <Route path="/asistente/usuarios" element={<StepUsers />} />
                   <Route path="/asistente/scripts" element={<StepScripts />} />
                   <Route path="/asistente/perfiles" element={<StepProfiles />} />
+                  {/* Anadir clientes a un servidor existente: seccion propia con su
+                      PROPIA sesion, para no mezclar datos con el asistente. */}
+                  <Route
+                    path="/agregar-clientes"
+                    element={
+                      <SessionProvider storageKey="ovpn-existing" mode="existing">
+                        <AddClients />
+                      </SessionProvider>
+                    }
+                  />
                   {/* Rutas antiguas: se mantienen como enlaces permanentes */}
                   <Route path="/certificados" element={<Navigate to="/asistente/servidor" replace />} />
                   <Route path="/configuracion" element={<Navigate to="/asistente/perfiles" replace />} />

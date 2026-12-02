@@ -157,7 +157,12 @@ export const PasswordField = ({ label = "Contrasena", value, onChange, hint, err
  * Bloque de script generado: titulo, copiar, descargar y el código.
  * Copiar usa el portapapeles y cae a selection manual si el navegador lo niega.
  */
-export const ScriptBox = ({ title, subtitle, script, fileName, tone = "sky", children }) => {
+/**
+ * @param {Function} [onUse] Se llama cuando el script se copia con exito o se
+ *        descarga: es la senal de que el usuario se lo lleva al router. Un clic
+ *        cualquiera dentro de la caja (seleccionar texto, hacer scroll) no cuenta.
+ */
+export const ScriptBox = ({ title, subtitle, script, fileName, tone = "sky", onUse, children }) => {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
 
@@ -167,6 +172,7 @@ export const ScriptBox = ({ title, subtitle, script, fileName, tone = "sky", chi
       setCopied(true);
       setCopyError(false);
       setTimeout(() => setCopied(false), 1800);
+      onUse?.();
     } catch {
       setCopyError(true);
     }
@@ -183,6 +189,7 @@ export const ScriptBox = ({ title, subtitle, script, fileName, tone = "sky", chi
     a.remove();
     // Liberamos el objeto: si no, el blob queda en memoria hasta recargar.
     setTimeout(() => URL.revokeObjectURL(url), 0);
+    onUse?.();
   };
 
   const tones = {

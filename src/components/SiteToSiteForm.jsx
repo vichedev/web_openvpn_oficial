@@ -9,11 +9,11 @@ import { Link } from "react-router-dom";
 import {
   generateClientRouterScript,
   clientAuthOptions,
-  resolveNames,
   exportedFilesFor,
   parseCidr,
 } from "../utils/mikrotikGenerator";
 import { useSession } from "../context/SessionContext";
+import { namesForSession } from "../hooks/useVpnConfig";
 import { Field, TextInput, SelectField, Toggle, ScriptBox, Callout } from "./ui/FormBits";
 
 const SiteToSiteForm = () => {
@@ -21,9 +21,11 @@ const SiteToSiteForm = () => {
   const isV6 = session.routerVersion === "v6";
   const version = isV6 ? 6 : 7;
 
+  // Mismos nombres que los scripts (incluida la CA propia en modo existente).
+  const { routerVersion, vpnName, serverMode, existingCa, existingProfile } = session;
   const names = useMemo(
-    () => resolveNames({ routerVersion: session.routerVersion, vpnName: session.vpnName }),
-    [session.routerVersion, session.vpnName]
+    () => namesForSession({ routerVersion, vpnName, serverMode, existingCa, existingProfile }),
+    [routerVersion, vpnName, serverMode, existingCa, existingProfile]
   );
 
   const [form, setForm] = useState({

@@ -17,13 +17,13 @@ import {
   generateOvpnFile,
   parseCidr,
   clientAuthOptions,
-  resolveNames,
   exportedFilesFor,
 } from "../utils/mikrotikGenerator";
 import { classifyFiles, buildUserStatus } from "../utils/certMatcher";
 import { createZip } from "../utils/zip";
 import { buildHandoffFiles } from "../utils/handoff";
 import { useSession } from "../context/SessionContext";
+import { namesForSession } from "../hooks/useVpnConfig";
 import {
   Field,
   TextInput,
@@ -102,9 +102,10 @@ const ClientForm = () => {
   const [generated, setGenerated] = useState({});
   const [dragging, setDragging] = useState(false);
   const [pwOpen, setPwOpen] = useState({});
+  // Servidor existente: el cifrado del .ovpn que ya conecta, si se subio.
   const [opts, setOpts] = useState({
-    auth: "",
-    cipher: "AES-256-CBC",
+    auth: session.ovpnAuth || "",
+    cipher: session.ovpnCipher || "AES-256-CBC",
     embedCredentials: true,
     redirectGateway: true,
     routes: "",
@@ -112,9 +113,11 @@ const ClientForm = () => {
   });
   const inputRef = useRef(null);
 
+  // Mismos nombres que los scripts (incluida la CA escrita en un servidor existente).
+  const { routerVersion, vpnName, serverMode, existingCa, existingProfile } = session;
   const names = useMemo(
-    () => resolveNames({ routerVersion: session.routerVersion, vpnName: session.vpnName }),
-    [session.routerVersion, session.vpnName]
+    () => namesForSession({ routerVersion, vpnName, serverMode, existingCa, existingProfile }),
+    [routerVersion, vpnName, serverMode, existingCa, existingProfile]
   );
 
   // Si cambia la version, el algoritmo elegido puede dejar de estar habilitado
@@ -136,9 +139,18 @@ const ClientForm = () => {
   );
   const badRoutes = routeList.filter((r) => !parseCidr(r).ok);
 
+  // La CA soltada aqui manda; si no, la que se subio en "Anadir clientes".
+  const preloadedCa = session.serverMode === "existing" && session.existingCaPem;
+  const caFile = useMemo(
+    () =>
+      assignment.ca ??
+      (preloadedCa ? { name: `${names.ca}.crt (ya cargada)`, text: session.existingCaPem } : null),
+    [assignment.ca, preloadedCa, names.ca, session.existingCaPem]
+  );
+
   const status = useMemo(
-    () => buildUserStatus(users, assignment, Boolean(assignment.ca)),
-    [users, assignment]
+    () => buildUserStatus(users, { ...assignment, ca: caFile }, Boolean(caFile)),
+    [users, assignment, caFile]
   );
   const readyUsers = status.filter((s) => s.ready);
   const generatedCount = Object.keys(generated).length;
@@ -171,7 +183,7 @@ const ClientForm = () => {
       password: entry.user.password,
       auth,
       cipher,
-      caCert: assignment.ca.text,
+      caCert: caFile.text,
       clientCert: entry.cert.text,
       clientKey: entry.key.text,
       dns: session.dns,
@@ -261,7 +273,11 @@ const ClientForm = () => {
       <Step
         n={1}
         title="Sube los certificados"
-        description={`Arrastra de golpe el ${names.ca}.crt y el .crt + .key de cada usuario. Se leen en tu navegador y no se envian a ningun sitio.`}
+        description={
+          preloadedCa
+            ? "La CA ya está cargada: arrastra solo el .crt + .key de cada usuario nuevo. Se leen en tu navegador y no se envian a ningun sitio."
+            : `Arrastra de golpe el ${names.ca}.crt y el .crt + .key de cada usuario. Se leen en tu navegador y no se envian a ningun sitio.`
+        }
         done={readyUsers.length > 0}
       >
         <div
@@ -305,12 +321,12 @@ const ClientForm = () => {
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <span
             className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold ${
-              assignment.ca
+              caFile
                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                 : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
             }`}
           >
-            {assignment.ca ? `✓ CA · ${assignment.ca.name}` : `Falta el CA (${names.ca}.crt)`}
+            {caFile ? `✓ CA · ${caFile.name}` : `Falta la CA (${names.ca}.crt)`}
           </span>
           <span className="text-sm text-slate-500 dark:text-slate-400">
             {readyUsers.length} de {users.length} usuarios listos

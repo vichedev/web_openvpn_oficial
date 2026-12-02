@@ -27,13 +27,44 @@ usuario no toca la infraestructura ni afecta a los que ya están conectados.
 
 | Sección | Artefacto |
 |---------|-----------|
-| **Servidor** (`/certificados`) | `.rsc` con el servidor completo (certificados, pool, perfil PPP, servidor OVPN, firewall, NAT) **+ los usuarios** seleccionados. Es idempotente: reejecutarlo no recrea la CA. |
+| **1. Servidor** (`/asistente/servidor`) | Datos del MikroTik: IP, puerto, protocolo, red VPN, salida a Internet, caducidad. |
+| **2. Usuarios** (`/asistente/usuarios`) | Alta, edición y contraseñas de cada persona. |
+| **3. Scripts** (`/asistente/scripts`) | `.rsc` con el servidor completo (certificados, pool, perfil PPP, servidor OVPN, firewall, NAT) **+ los usuarios**. Es idempotente: reejecutarlo no recrea la CA. |
 | | `.rsc` de **solo añadir usuarios**: reutiliza la CA y el perfil existentes, sin tocar el servidor. |
 | | `.rsc` de **revocación**: borra credenciales, corta la sesión activa y elimina el certificado de un usuario. |
 | | `.rsc` de **diagnóstico**: revisa la VPN y escribe un informe (no modifica nada). |
 | | `.rsc` para usar **otro MikroTik como cliente** (site-to-site). |
-| **Configurar** (`/configuracion`) | Los `.ovpn` de **todos** los usuarios de una vez: se sueltan los certificados juntos, se reparten solos y se descargan en un ZIP. |
+| **4. Perfiles** (`/asistente/perfiles`) | Los `.ovpn` de **todos** los usuarios de una vez: se sueltan los certificados juntos, se reparten solos y se descargan en un ZIP. |
 | **Manual** (`/manual`) | Manual de usuario completo dentro de la web. |
+| **Añadir clientes** (`/agregar-clientes`) | Sección aparte, en una sola página, para un servidor que **ya existe**: usuarios nuevos firmados con su CA, cada uno con una IP fija de su red. Ver [Servidor existente](#servidor-existente). |
+
+Las rutas antiguas `/certificados` y `/configuracion` redirigen a los pasos 1 y 4.
+
+## Servidor existente
+
+Para un router que **ya tiene** su servidor OpenVPN, la sección **Añadir
+clientes** (`/agregar-clientes`, [AddClients.jsx](src/components/clientes/AddClients.jsx))
+no recrea nada. Va fuera del asistente y tiene **su propia sesión**
+(`SessionProvider` con `storageKey="ovpn-existing"` y `mode="existing"`), así
+que no se mezcla con una VPN que se esté creando en el asistente.
+
+- **CA:** se escribe su nombre o se sube su `.crt` / un `.ovpn` que ya conecta
+  ([ServerFileInput.jsx](src/components/clientes/ServerFileInput.jsx),
+  `readServerFile` en [certInfo.js](src/utils/certInfo.js), con un lector ASN.1
+  mínimo). Del `.crt` salen nombre, caducidad y el PEM público, que va en los
+  `.ovpn`; del `.ovpn`, además IP, puerto, protocolo y cifrado. Llaves y
+  contraseñas se descartan.
+- **Red, IP del router y perfil** se escriben a mano. La página trae una guía
+  (`WhereToFind`) de dónde está cada dato en Winbox y su comando de terminal.
+- **Usuarios:** con el **perfil de los existentes** y su IP fija
+  (`remote-address`) o, vacía, una del pool del perfil. Las IP fijas se validan
+  (`clientIpError`: dentro de la red, sin ser la del router y sin repetirse);
+  sin perfil se proponen con `suggestClientIp`.
+- El script (`generateAddUsersScript` con `localAddress`) se detiene si la CA no
+  existe o **no tiene llave privada**, **no toca la CA** (`exportCa`
+  `"never"` / `"if-missing"`: nunca la borra ni la reexporta), y **omite** a un
+  usuario cuyo nombre o IP ya estén en uso. Los certificados se llaman como el
+  usuario, sin prefijo. No toca servidor, pool, firewall ni NAT.
 
 ## Versiones de RouterOS
 
@@ -63,10 +94,16 @@ equivocada da error de sintaxis al importar.
 - **Firewall completo**: el script abre el puerto (`chain=input`) **y** permite
   el tránsito (`chain=forward`), que es lo que suele faltar cuando la VPN
   conecta pero no navega.
-- **NAT en modo automático**: si el router ya tiene reglas de salida, el script
-  las respeta y no crea ninguna; solo añade `masquerade` cuando no hay ninguna, y
-  siempre al final de la cadena. Imponer una regla por delante puede dejar la VPN
-  sin retorno en routers con la IP pública en loopback y salida por CGNAT.
+- **NAT con `src-nat` a la IP pública** (modo por defecto): la regla traduce a la
+  IP pública indicada, que es la única con retorno cuando el router la tiene en
+  loopback y sale por CGNAT (`masquerade` traduciría a la IP del enganche y la
+  VPN conectaría sin Internet). Va en la posición 0 de `srcnat`, pero filtra por
+  `src-address=<red VPN>`, así que solo afecta al tráfico de la VPN. Con un
+  dominio DDNS no hay IP para `to-addresses` y se usa `masquerade`. También se
+  puede elegir `masquerade` o no crear regla.
+- **Interfaz de salida**: RouterOS 7.24+ exige `out-interface-list` u
+  `out-interface` en la regla de NAT. Se elige en la web (por defecto la lista
+  `WAN`) y el script comprueba que exista antes de crear nada.
 
 ## Desarrollo
 
@@ -86,23 +123,38 @@ npm run check    # lint + tests + build
 ```
 src/
 ├── components/
-│   ├── CertificateSection.jsx  # paso 1: servidor + gestor de usuarios
+│   ├── clientes/               # añadir clientes a un servidor existente
+│   │   ├── AddClients.jsx      # la página completa (/agregar-clientes)
+│   │   └── ServerFileInput.jsx # CA: nombre, o arrastrar su .crt / un .ovpn
+│   ├── wizard/                 # asistente de 4 pasos (servidor nuevo)
+│   │   ├── StepServer.jsx      # paso 1: datos del servidor
+│   │   ├── WanPicker.jsx       # selector de la salida a Internet (NAT)
+│   │   ├── StepUsers.jsx       # paso 2: usuarios
+│   │   ├── StepScripts.jsx     # paso 3: .rsc (servidor, añadir, diagnóstico, revocar)
+│   │   ├── StepProfiles.jsx    # paso 4: perfiles .ovpn
+│   │   └── WizardLayout.jsx    # barra lateral, resumen y navegación
 │   ├── UserManager.jsx         # alta, edición y revocación de usuarios
-│   ├── ClientForm.jsx          # paso 2: .ovpn de todos los usuarios (por lotes)
-│   ├── SiteToSiteForm.jsx      # otro MikroTik como cliente (dentro del paso 1)
+│   ├── ClientForm.jsx          # .ovpn de todos los usuarios (por lotes)
+│   ├── SiteToSiteForm.jsx      # otro MikroTik como cliente (dentro del paso 3)
 │   ├── Manual.jsx              # manual de usuario
 │   └── ui/FormBits.jsx         # campos, toggles, visor de scripts
 ├── context/
 │   └── SessionContext.jsx      # servidor + lista de usuarios (sessionStorage)
+├── hooks/
+│   └── useVpnConfig.js         # validación y scripts derivados de la sesión
 └── utils/
     ├── mikrotikGenerator.js    # generadores de .rsc y .ovpn
     ├── rosSafe.js              # escapado y validación (IP, CIDR, nombres)
     ├── password.js             # generación y evaluación de contraseñas
     ├── certMatcher.js          # reparte los certificados subidos entre los usuarios
+    ├── certInfo.js             # lee un .crt (CN, emisor, caducidad) o un .ovpn
+    ├── handoff.js              # credenciales.csv y LEEME.txt del paquete
     └── zip.js                  # empaquetado ZIP sin dependencias
 tests/
 ├── generator.test.js           # generador de scripts y .ovpn
 ├── batch.test.js               # reparto de certificados y ZIP
+├── certs.test.js               # lectura de certificados y aviso de CA distinta
+├── fixtures/certs.js           # certificados públicos de prueba
 └── password.test.js            # generación y validación de contraseñas
 ```
 

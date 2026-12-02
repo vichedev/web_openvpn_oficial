@@ -6,9 +6,13 @@
 //    · Añadir usuarios     : altas posteriores, sin tocar el servidor.
 //    · Comprobar la VPN    : diagnostico de solo lectura.
 //    · Revocar             : cortar el acceso de alguien.
+//
+//  Anadir clientes a un servidor que NO se creo en esta sesion tiene su propia
+//  seccion (/agregar-clientes), fuera del asistente.
 // ============================================================================
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
+import Swal from "sweetalert2";
 import { exportedFilesFor } from "../../utils/mikrotikGenerator";
 import { useVpnConfig } from "../../hooks/useVpnConfig";
 import WizardLayout from "./WizardLayout";
@@ -28,6 +32,7 @@ const StepScripts = () => {
     pendingUsers,
     markServerDeployed,
     markUsersDeployed,
+    removeUser,
   } = useVpnConfig();
 
   const [params, setParams] = useSearchParams();
@@ -49,11 +54,41 @@ const StepScripts = () => {
     { id: "check", label: "Comprobar la VPN", hint: "solo lectura" },
     { id: "revoke", label: "Revocar acceso", hint: "cortar a un usuario" },
   ];
+  const activeTab = tab;
 
   /** Al descargar/copiar el script de instalación, la sesión pasa a "aplicado". */
   const markApplied = () => {
     markServerDeployed();
     markUsersDeployed(users.map((u) => u.id));
+  };
+
+  // Usuarios a los que ya se pregunto si quitarlos de la lista: copiar y luego
+  // descargar el mismo script no debe repetir el dialogo.
+  const askedRevoke = useRef(new Set());
+
+  /**
+   * Tras llevarse el script de revocacion, ofrece quitar al usuario de la lista.
+   * Si se queda, el script "Servidor + usuarios" lo volveria a crear en el router.
+   */
+  const offerRemoveRevoked = async () => {
+    const user = users.find((u) => u.name === revokeTarget);
+    if (!user || askedRevoke.current.has(user.id)) return;
+    askedRevoke.current.add(user.id);
+    const res = await Swal.fire({
+      title: `¿Quitar a "${user.name}" de la lista?`,
+      html:
+        "<p>Cuando importes el script de revocación en el router, conviene quitarlo también de aquí.</p>" +
+        "<p style='margin-top:8px;font-size:.9em;color:#b45309'>Si se queda en la lista, el script " +
+        "<strong>Servidor + usuarios</strong> lo volvería a crear y recuperaría el acceso.</p>",
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: "Sí, quitarlo",
+      cancelButtonText: "Mantenerlo",
+      confirmButtonColor: "#E11D48",
+      background: "#F9FAFB",
+      customClass: { popup: "rounded-2xl shadow-xl" },
+    });
+    if (res.isConfirmed) removeUser(user.id);
   };
 
   const fileList = users.map((u) => exportedFilesFor(names, u.name));
@@ -69,7 +104,7 @@ const StepScripts = () => {
       {/* Selector de script */}
       <nav className="glass rounded-2xl p-1.5 grid grid-cols-2 lg:grid-cols-4 gap-1.5">
         {TABS.map((t) => {
-          const active = tab === t.id;
+          const active = activeTab === t.id;
           return (
             <button
               key={t.id}
@@ -94,28 +129,26 @@ const StepScripts = () => {
         })}
       </nav>
 
-      {tab === "full" && (
-        <div onClickCapture={markApplied}>
-          <ScriptBox
-            title="Servidor + usuarios"
-            subtitle="Monta el servidor OpenVPN y da de alta a todos los usuarios. Es reejecutable: la infraestructura solo se crea la primera vez."
-            script={fullScript}
-            fileName={`servidor-openvpn_${names.vpn}.rsc`}
-          />
-        </div>
+      {activeTab === "full" && (
+        <ScriptBox
+          title="Servidor + usuarios"
+          subtitle="Monta el servidor OpenVPN y da de alta a todos los usuarios. Es reejecutable: la infraestructura solo se crea la primera vez."
+          script={fullScript}
+          fileName={`servidor-openvpn_${names.vpn}.rsc`}
+          onUse={markApplied}
+        />
       )}
 
-      {tab === "add" &&
+      {activeTab === "add" &&
         (pendingUsers.length > 0 ? (
-          <div onClickCapture={markApplied}>
-            <ScriptBox
-              title={`Añadir ${pendingUsers.length} usuario(s)`}
-              subtitle="Reutiliza la CA y el perfil que ya existen. No toca el servidor ni a los usuarios que ya funcionan: quien este conectado no se entera."
-              script={addScript}
-              fileName={`añadir-usuarios_${names.vpn}.rsc`}
-              tone="emerald"
-            />
-          </div>
+          <ScriptBox
+            title={`Añadir ${pendingUsers.length} usuario(s)`}
+            subtitle="Reutiliza la CA y el perfil que ya existen. No toca el servidor ni a los usuarios que ya funcionan: quien este conectado no se entera."
+            script={addScript}
+            fileName={`añadir-usuarios_${names.vpn}.rsc`}
+            tone="emerald"
+            onUse={markApplied}
+          />
         ) : (
           <Callout tone="blue" icon="✅" title="No hay usuarios pendientes">
             Todos los usuarios de la lista ya se incluyeron en un script. Si anades uno nuevo en el
@@ -123,7 +156,7 @@ const StepScripts = () => {
           </Callout>
         ))}
 
-      {tab === "check" && (
+      {activeTab === "check" && (
         <ScriptBox
           title="Comprobar la VPN"
           subtitle="Solo lee: no cambia nada del router. Revisa certificados, pool, perfil, servidor, usuarios, sesiones, firewall y NAT, y escribe un informe. Ejecútalo con un cliente conectado."
@@ -133,7 +166,7 @@ const StepScripts = () => {
         />
       )}
 
-      {tab === "revoke" && (
+      {activeTab === "revoke" && (
         <div className="space-y-4">
           <div className="glass rounded-2xl p-5">
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
@@ -165,6 +198,7 @@ const StepScripts = () => {
                 script={buildRevokeScript([{ name: revokeTarget }])}
                 fileName={`revocar_${revokeTarget}.rsc`}
                 tone="rose"
+                onUse={offerRemoveRevoked}
               />
             </>
           ) : (
@@ -176,7 +210,7 @@ const StepScripts = () => {
       )}
 
       {/* Instrucciones de aplicación */}
-      {tab !== "check" && tab !== "revoke" && (
+      {(activeTab === "full" || activeTab === "add") && (
         <Callout tone="amber" icon="📁" title="Como aplicarlo">
           <ol className="space-y-2 list-decimal list-inside">
             <li>Descarga el <code>.rsc</code> y súbelo a <strong>Files</strong> en WinBox/WebFig.</li>
@@ -185,7 +219,7 @@ const StepScripts = () => {
               <pre className="mt-1 bg-amber-100 dark:bg-amber-950/50 rounded px-3 py-2 text-xs overflow-x-auto">
                 <code>
                   /import file-name=
-                  {tab === "full"
+                  {activeTab === "full"
                     ? `servidor-openvpn_${names.vpn}.rsc`
                     : `añadir-usuarios_${names.vpn}.rsc`}
                 </code>

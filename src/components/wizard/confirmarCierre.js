@@ -10,7 +10,7 @@ import Swal from "sweetalert2";
  * Pide confirmación y termina la sesión.
  * @returns {Promise<boolean>} true si el usuario confirmó.
  */
-export async function confirmarCierre({ users, endSession, navigate }) {
+export async function confirmarCierre({ users, endSession, navigate, to = "/asistente/servidor" }) {
   const res = await Swal.fire({
     title: "¿Terminar esta configuración?",
     html:
@@ -30,7 +30,7 @@ export async function confirmarCierre({ users, endSession, navigate }) {
   if (!res.isConfirmed) return false;
 
   endSession();
-  navigate("/asistente/servidor");
+  navigate(to);
   Swal.fire({
     icon: "success",
     title: "Sesión terminada",

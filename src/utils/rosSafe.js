@@ -55,6 +55,20 @@ export function sanitizeName(value, fallback = "", maxLen = 24) {
   return clean || fallback;
 }
 
+/**
+ * Limpia el nombre de un objeto que YA EXISTE en el router (una CA o un perfil
+ * creados a mano). A diferencia de sanitizeName() conserva los espacios y la
+ * '@', porque hay que escribirlo exactamente como esta en el MikroTik; solo
+ * quita lo que podria romper o inyectar algo dentro de una cadena "..." de
+ * RouterOS (comillas, $, barras, ?, corchetes, caracteres de control).
+ */
+export function sanitizeObjectName(value, maxLen = 64) {
+  return String(value ?? "")
+    .replace(/[^A-Za-z0-9 ._@-]/g, "")
+    .replace(/^\s+/, "")
+    .slice(0, maxLen);
+}
+
 /** true si el nombre ya esta en forma segura (no hace falta corregirlo). */
 export function isCleanName(value) {
   return Boolean(value) && sanitizeName(value) === value;

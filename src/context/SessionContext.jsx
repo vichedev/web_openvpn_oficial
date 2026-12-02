@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
-import { sanitizeName } from "../utils/rosSafe";
+import { sanitizeName, sanitizeObjectName } from "../utils/rosSafe";
 import { VPN_DEFAULTS } from "../utils/mikrotikGenerator";
 
 // ============================================================================
@@ -25,6 +25,21 @@ const emptySession = {
   schema: SCHEMA_VERSION,
   active: true,
 
+  // --- Modo ---
+  //  new      -> se monta el servidor completo (CA, pool, perfil, firewall, NAT).
+  //  existing -> el router YA tiene CA y servidor: solo se anaden clientes
+  //              firmados por esa misma CA, cada uno con su IP fija en la red
+  //              que ya existe (vpnNetwork, con el router en localAddress).
+  serverMode: "new",
+  existingCa: "", // nombre de la CA en el router: la unidad de firma
+  existingProfile: "", // perfil PPP de los nuevos (el de los que ya existen)
+  // El .crt PUBLICO de la CA, si se subio a la web: va en el <ca> de los .ovpn
+  // y evita tocar la CA en el router. Nunca llaves.
+  existingCaPem: "",
+  existingCaNotAfter: "", // YYYY-MM-DD, leido de ese .crt
+  ovpnCipher: "", // del .ovpn subido, para que los nuevos usen el mismo
+  ovpnAuth: "",
+
   // --- Datos del SERVIDOR (uno por sesion) ---
   vpnName: VPN_DEFAULTS.vpnName,
   publicIp: "",
@@ -42,7 +57,7 @@ const emptySession = {
   validUntil: "", // YYYY-MM-DD; vacio = hoy + 10 anios
 
   // --- USUARIOS de ese servidor ---
-  users: [], // [{ id, name, password, deployed, createdAt }]
+  users: [], // [{ id, name, password, ip, deployed, createdAt }]  ip: solo servidor existente
   selectedUserId: null,
 
   // --- Estado del flujo ---
@@ -53,6 +68,17 @@ const emptySession = {
 };
 
 const freshSession = () => ({ ...emptySession, startedAt: Date.now() });
+
+/**
+ * Sesion nueva para un modo. En un servidor existente la red NO se propone:
+ * es la que ya tiene el router y hay que escribirla (un valor por defecto que
+ * no coincide daria IPs que el NAT no cubre).
+ */
+const freshFor = (mode) => ({
+  ...freshSession(),
+  serverMode: mode,
+  ...(mode === "existing" ? { vpnNetwork: "", localAddress: "" } : {}),
+});
 
 const newId = () =>
   `u_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -76,6 +102,7 @@ function normalizeUsers(list) {
       id: pickString(u.id, newId()),
       name: sanitizeName(pickString(u.name, "")),
       password: pickString(u.password, ""),
+      ip: pickString(u.ip, "").replace(/[^\d.]/g, "").slice(0, 15),
       deployed: Boolean(u.deployed),
       createdAt: typeof u.createdAt === "number" ? u.createdAt : Date.now(),
     }))
@@ -116,7 +143,21 @@ function migrate(saved) {
     wanName: pickString(saved.wanName, emptySession.wanName) || emptySession.wanName,
     validUntil: pickString(saved.validUntil, ""),
     persistPasswords: saved.persistPasswords !== false,
+    serverMode: saved.serverMode === "existing" ? "existing" : "new",
+    existingCa: sanitizeObjectName(pickString(saved.existingCa, "")),
+    existingProfile: sanitizeObjectName(pickString(saved.existingProfile, "")),
+    existingCaPem:
+      typeof saved.existingCaPem === "string" && saved.existingCaPem.includes("-----BEGIN CERTIFICATE-----")
+        ? saved.existingCaPem
+        : "",
+    existingCaNotAfter: /^\d{4}-\d{2}-\d{2}$/.test(saved.existingCaNotAfter ?? "") ? saved.existingCaNotAfter : "",
+    ovpnCipher: /^[A-Z0-9-]{1,32}$/.test(saved.ovpnCipher ?? "") ? saved.ovpnCipher : "",
+    ovpnAuth: /^[A-Z0-9-]{1,16}$/.test(saved.ovpnAuth ?? "") ? saved.ovpnAuth : "",
   };
+  // Campos de versiones anteriores de "anadir clientes" que ya no existen.
+  delete base.existingImport;
+  delete base.referenceUser;
+  delete base.scan;
 
   if (saved.schema === SCHEMA_VERSION) {
     const users = normalizeUsers(saved.users);
@@ -160,15 +201,21 @@ export const useSession = () => {
   return context;
 };
 
-export const SessionProvider = ({ children }) => {
+/**
+ * @param {string} [storageKey] Clave en sessionStorage. Cada flujo tiene la suya:
+ *        el asistente (servidor nuevo) y "anadir clientes a un servidor
+ *        existente" no deben pisarse los datos.
+ * @param {"new"|"existing"} [mode] Modo fijo de esta sesion.
+ */
+export const SessionProvider = ({ children, storageKey = STORAGE_KEY, mode = "new" }) => {
   const [session, setSession] = useState(() => {
     try {
-      const saved = sessionStorage.getItem(STORAGE_KEY);
-      if (saved) return migrate(JSON.parse(saved));
+      const saved = sessionStorage.getItem(storageKey);
+      if (saved) return { ...migrate(JSON.parse(saved)), serverMode: mode };
     } catch {
       /* sessionStorage no disponible o JSON corrupto: arrancamos limpio */
     }
-    return freshSession();
+    return freshFor(mode);
   });
 
   // Persistimos cualquier cambio. Si el usuario desactivo el guardado de
@@ -178,18 +225,22 @@ export const SessionProvider = ({ children }) => {
       const toSave = session.persistPasswords
         ? session
         : { ...session, users: session.users.map((u) => ({ ...u, password: "" })) };
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      sessionStorage.setItem(storageKey, JSON.stringify(toSave));
     } catch {
       /* ignorar errores de almacenamiento (modo privado, cuota, etc.) */
     }
-  }, [session]);
+  }, [session, storageKey]);
 
-  const updateSession = useCallback((patch) => setSession((s) => ({ ...s, ...patch })), []);
+  // El modo es de la sesion, no se cambia desde fuera.
+  const updateSession = useCallback(
+    (patch) => setSession((s) => ({ ...s, ...patch, serverMode: mode })),
+    [mode]
+  );
 
   // --- Usuarios ------------------------------------------------------------
 
   /** Anade un usuario al servidor. Devuelve un error si el nombre se repite. */
-  const addUser = useCallback(({ name, password }) => {
+  const addUser = useCallback(({ name, password, ip = "" }) => {
     const clean = sanitizeName(name);
     if (!clean) return { ok: false, error: "El nombre de usuario no es valido." };
     let result = { ok: true, id: null };
@@ -198,7 +249,7 @@ export const SessionProvider = ({ children }) => {
         result = { ok: false, error: `Ya existe un usuario llamado "${clean}" en este servidor.` };
         return s;
       }
-      const user = { id: newId(), name: clean, password, deployed: false, createdAt: Date.now() };
+      const user = { id: newId(), name: clean, password, ip, deployed: false, createdAt: Date.now() };
       result = { ok: true, id: user.id };
       return { ...s, users: [...s.users, user], selectedUserId: s.selectedUserId ?? user.id };
     });
@@ -243,12 +294,12 @@ export const SessionProvider = ({ children }) => {
 
   const endSession = useCallback(() => {
     try {
-      sessionStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(storageKey);
     } catch {
       /* nada que limpiar */
     }
-    setSession(freshSession());
-  }, []);
+    setSession(freshFor(mode));
+  }, [storageKey, mode]);
 
   // --- Perfil exportable ---------------------------------------------------
 
@@ -279,12 +330,12 @@ export const SessionProvider = ({ children }) => {
     try {
       const parsed = JSON.parse(json);
       if (!parsed || typeof parsed !== "object") throw new Error("formato");
-      setSession(migrate({ ...parsed, startedAt: Date.now() }));
+      setSession({ ...migrate({ ...parsed, startedAt: Date.now() }), serverMode: mode });
       return { ok: true };
     } catch {
       return { ok: false, error: "El archivo no es un perfil valido de Web OpenVPN." };
     }
-  }, []);
+  }, [mode]);
 
   const selectedUser = useMemo(
     () => session.users.find((u) => u.id === session.selectedUserId) ?? session.users[0] ?? null,

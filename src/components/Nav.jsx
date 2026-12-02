@@ -5,6 +5,7 @@ import ThemeToggle from "./ThemeToggle";
 const LINKS = [
   { to: "/", label: "Inicio" },
   { to: "/asistente/servidor", label: "Asistente" },
+  { to: "/agregar-clientes", label: "Añadir clientes" },
   { to: "/manual", label: "Manual" },
   { to: "/caracteristicas", label: "Características" },
   { to: "/descargas", label: "Descargas" },

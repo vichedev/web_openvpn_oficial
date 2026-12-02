@@ -11,6 +11,8 @@ import {
   deriveVpnNetwork,
   validatePoolRange,
   validateGateway,
+  validateClientIp,
+  suggestClientIp,
   resolveNames,
   certNameFor,
   generateServerScript,
@@ -21,6 +23,8 @@ import {
   algorithmsFor,
   clientAuthOptions,
   generateDiagnosticScript,
+  generateInspectScript,
+  sanitizeObjectName,
   randomPrivateNetwork,
   randomVpnPort,
   isPrivateIp,
@@ -156,7 +160,7 @@ test("anadir usuarios no toca la infraestructura ni a los demas", () => {
     vpnName: "oficina",
     users: [{ name: "nuevo", password: "ClaveNueva9" }],
   });
-  assert.ok(script.includes(':error "No existe la CA ca-oficina'));
+  assert.ok(script.includes(`:error "No existe la CA 'ca-oficina'`));
   assert.ok(script.includes('/ppp secret add name="nuevo"'));
   // Nada de servidor, pool, perfil, firewall o NAT.
   for (const forbidden of ["ovpn-server server", "/ip pool add", "/ppp profile add", "/ip firewall"]) {
@@ -389,6 +393,18 @@ test("el script de diagnostico solo lee, nunca modifica", () => {
   assert.ok(script.includes("ca-oficina"));
   assert.ok(script.includes("/ip firewall nat find chain=srcnat"));
   assert.ok(script.includes("/ppp active find"));
+});
+
+test("el diagnostico comprueba la red de la sesion con su mascara real", () => {
+  // Antes comparaba los tres primeros octetos: con /16 o /30 daba falsos avisos.
+  for (const network of ["10.20.0.0/16", "192.168.9.0/30", "10.10.10.0/24"]) {
+    const script = generateDiagnosticScript({ routerVersion: "v7", vpnName: "oficina", network });
+    assert.ok(
+      script.includes(`:if (!([:toip $ip] in ${network})) do={`),
+      `debe usar el operador 'in' con ${network}`
+    );
+    assert.ok(!script.includes(":find $ip"), "no debe comparar prefijos de texto");
+  }
 });
 
 test("la version elegida cambia REALMENTE el .ovpn generado", () => {
@@ -678,4 +694,277 @@ test("el nombre de la interfaz se escapa (no admite inyeccion)", () => {
     wanName: 'ether1"; /system reset-configuration',
   });
   assert.ok(!/\n\s*\/system reset-configuration/.test(script));
+});
+
+// ---------------------------------------------------------------------------
+//  Servidor EXISTENTE: anadir clientes firmados por la CA que ya hay
+// ---------------------------------------------------------------------------
+
+test("resolveNames acepta la CA y el perfil reales de un servidor existente", () => {
+  const derived = resolveNames({ routerVersion: "v7", vpnName: "oficina" });
+  assert.equal(derived.ca, "ca-oficina");
+  assert.equal(derived.customCa, false);
+
+  const custom = resolveNames({
+    routerVersion: "v7",
+    vpnName: "oficina",
+    caName: "CA Matriz",
+    profileName: "perfil-vpn",
+  });
+  assert.equal(custom.ca, "CA Matriz");
+  assert.equal(custom.prof, "perfil-vpn");
+  assert.equal(custom.customCa, true);
+  // Con una CA propia los certificados se llaman como el usuario, igual que los
+  // que ya existen en ese router (Daule_Admin.crt, no oficina-Daule_Admin.crt).
+  assert.equal(custom.certPrefix, "");
+  assert.equal(certNameFor(custom, "Daule_Admin"), "Daule_Admin");
+  // Sin CA propia se mantiene la convencion de la web.
+  assert.equal(derived.certPrefix, "oficina-");
+
+  // Vacio o solo espacios = el nombre deducido.
+  assert.equal(resolveNames({ routerVersion: "v6", caName: "   " }).ca, "ca-ovpn");
+});
+
+test("sanitizeObjectName conserva espacios pero quita lo que inyectaria comandos", () => {
+  assert.equal(sanitizeObjectName("CA Matriz"), "CA Matriz");
+  // Sin comillas, ';' ni '/', lo que queda es un nombre inofensivo.
+  assert.equal(sanitizeObjectName('ca"; /system reset-configuration'), "ca system reset-configuration");
+  assert.equal(sanitizeObjectName("ca$[:put x]"), "caput x");
+  assert.equal(sanitizeObjectName("  ca"), "ca");
+});
+
+test("anadir clientes usa la CA y el perfil indicados y no los de la convencion", () => {
+  const script = generateAddUsersScript({
+    routerVersion: "v7",
+    vpnName: "oficina",
+    caName: "CA Matriz",
+    profileName: "perfil-vpn",
+    users: [{ name: "nuevo", password: "ClaveNueva9" }],
+  });
+  assert.ok(script.includes('/certificate sign "nuevo" ca="CA Matriz" name="nuevo"'));
+  assert.ok(script.includes('profile="perfil-vpn"'));
+  assert.ok(script.includes('/certificate export-certificate "CA Matriz" file-name="CA Matriz"'));
+  assert.ok(!script.includes("ca-oficina"));
+  assert.ok(!script.includes("prof-oficina"));
+});
+
+test("anadir clientes exige que la CA conserve su llave privada (si no, no firma)", () => {
+  const script = generateAddUsersScript({
+    routerVersion: "v7-legacy",
+    users: [{ name: "nuevo", password: "ClaveNueva9" }],
+  });
+  assert.ok(script.includes(':if ([/certificate get [find name="ca-ovpn"] private-key] = false) do={'));
+  // La comprobacion va ANTES de firmar nada.
+  assert.ok(script.indexOf("private-key] = false") < script.indexOf("/certificate sign"));
+});
+
+test("anadir clientes NO pisa a un usuario que ya existe en el router", () => {
+  const script = generateAddUsersScript({
+    routerVersion: "v7",
+    vpnName: "oficina",
+    users: [{ name: "ana", password: "ClaveNueva9" }],
+  });
+  const guard = ':if ([:len [/ppp secret find name="ana"]] > 0) do={';
+  assert.ok(script.includes(guard));
+  // Todo lo que borra o crea va dentro del else, despues de la guarda.
+  const after = script.slice(script.indexOf(guard));
+  assert.ok(after.indexOf("} else={") < after.indexOf('/ppp secret remove [find name="ana"]'));
+  assert.ok(after.indexOf("} else={") < after.indexOf("/certificate add"));
+});
+
+test("el script del servidor sigue regenerando usuarios (sin la guarda de anadir)", () => {
+  const script = generateServerScript({
+    routerVersion: "v7",
+    vpnName: "oficina",
+    publicIp: "1.2.3.4",
+    users: [{ name: "ana", password: "ClaveSegura1" }],
+  });
+  assert.ok(!script.includes('[/ppp secret find name="ana"]] > 0'));
+  assert.ok(script.includes('/ppp secret remove [find name="ana"]'));
+});
+
+test("el script de inspeccion solo lee y cubre lo necesario para reutilizar la CA", () => {
+  for (const routerVersion of ["v6", "v7-legacy", "v7"]) {
+    const script = generateInspectScript({ routerVersion });
+    for (const peligroso of [" add ", " set ", " remove ", " disable ", " enable ", "export-certificate", " sign "]) {
+      assert.ok(!script.includes(peligroso), `${routerVersion}: no debe contener "${peligroso}"`);
+    }
+    assert.ok(script.includes("private-key"), "debe decir si la CA puede firmar");
+    assert.ok(script.includes("key-cert-sign"), "debe reconocer las CA");
+    assert.ok(script.includes("/ppp profile find"));
+    assert.ok(script.includes("/ppp secret find"));
+    assert.ok(script.includes("default-profile"));
+  }
+  // v6 no tiene 'protocol' en el servidor OVPN: pedirlo romperia el script.
+  assert.ok(!generateInspectScript({ routerVersion: "v6" }).includes("get protocol"));
+  assert.ok(generateInspectScript({ routerVersion: "v7-legacy" }).includes("get protocol"));
+});
+
+// ---------------------------------------------------------------------------
+//  Servidor existente: la CA escrita y una IP fija por usuario en su red
+// ---------------------------------------------------------------------------
+
+const fixedScript = (extra = {}) =>
+  generateAddUsersScript({
+    routerVersion: "v7-legacy",
+    caName: "ca-ovpn",
+    localAddress: "10.10.10.1",
+    network: "10.10.10.0/24",
+    users: [
+      { name: "Daule_Ventas", password: "ClaveNueva9", ip: "10.10.10.50" },
+      { name: "Daule_Bodega", password: "ClaveNueva9", ip: "10.10.10.51" },
+    ],
+    ...extra,
+  });
+
+test("cada usuario nuevo lleva su IP fija en la red del router, firmado por la CA escrita", () => {
+  const script = fixedScript();
+  assert.ok(script.includes('/certificate sign "Daule_Ventas" ca="ca-ovpn" name="Daule_Ventas"'));
+  assert.ok(
+    script.includes(
+      '/ppp secret add name="Daule_Ventas" password="ClaveNueva9" service=ovpn local-address=10.10.10.1 remote-address=10.10.10.50 comment="OpenVPN-Web"'
+    )
+  );
+  assert.ok(script.includes("remote-address=10.10.10.51"));
+  // Sin perfil escrito no se pone ninguno ni se exige que exista.
+  assert.ok(!script.includes(" profile="));
+  assert.ok(!script.includes("/ppp profile find"));
+});
+
+test("con perfil, los nuevos quedan como los que ya existen: su perfil y solo su IP", () => {
+  const script = fixedScript({ profileName: "prof-VPN_TEST" });
+  assert.ok(script.includes(':if ([:len [/ppp profile find name="prof-VPN_TEST"]] = 0) do={'));
+  assert.ok(
+    script.includes(
+      '/ppp secret add name="Daule_Ventas" password="ClaveNueva9" service=ovpn profile="prof-VPN_TEST" remote-address=10.10.10.50 comment="OpenVPN-Web"'
+    )
+  );
+  // El local-address lo pone el perfil; solo si el perfil no tiene, va en el secret.
+  assert.ok(!script.includes("profile=\"prof-VPN_TEST\" local-address"));
+  assert.ok(
+    script.includes(
+      ':if ([:len [:tostr [/ppp profile get [find name="prof-VPN_TEST"] local-address]]] = 0) do={ /ppp secret set [find name="Daule_Ventas"] local-address=10.10.10.1 }'
+    )
+  );
+});
+
+test("con perfil y sin IP, el pool del perfil le da una (como a los que ya existen)", () => {
+  const script = fixedScript({
+    profileName: "prof-VPN_TEST",
+    users: [{ name: "auto1", password: "ClaveNueva9", ip: "" }],
+  });
+  assert.ok(script.includes('/ppp secret add name="auto1" password="ClaveNueva9" service=ovpn profile="prof-VPN_TEST" comment="OpenVPN-Web"'));
+  assert.ok(!script.includes("remote-address="));
+  // Sin perfil no hay de donde sacar la IP: se omite.
+  const sinPerfil = fixedScript({ users: [{ name: "auto1", password: "ClaveNueva9", ip: "" }] });
+  assert.ok(!sinPerfil.includes('/ppp secret add name="auto1"'));
+});
+
+test("comprueba la CA (y su llave privada) antes de crear nada y muestra su caducidad", () => {
+  const script = fixedScript();
+  const first = script.indexOf("/certificate add");
+  assert.ok(script.indexOf(`:error "No existe la CA 'ca-ovpn'`) < first);
+  assert.ok(script.indexOf('[/certificate get [find name="ca-ovpn"] private-key] = false') < first);
+  assert.ok(script.includes('[/certificate get [find name="ca-ovpn"] invalid-after]'));
+});
+
+test("en un servidor existente la CA NO se borra ni se reexporta", () => {
+  // Si falta su .crt en Files, se exporta; el que hay nunca se borra.
+  const ifMissing = fixedScript({ exportCa: "if-missing" });
+  assert.ok(!ifMissing.includes('/file remove [find name="ca-ovpn.crt"]'));
+  assert.ok(ifMissing.includes(':if ([:len [/file find name="ca-ovpn.crt"]] = 0) do={'));
+  // Si se subio a la web, ni eso.
+  const never = fixedScript({ exportCa: "never" });
+  assert.ok(!never.includes("ca-ovpn.crt"));
+  assert.ok(!never.includes('export-certificate "ca-ovpn"'));
+  // En ningun caso se crea, firma ni borra la CA.
+  for (const script of [ifMissing, never]) {
+    assert.ok(!script.includes('/certificate remove [find name="ca-ovpn"]'));
+    assert.ok(!script.includes('/certificate add name="ca-ovpn"'));
+    assert.ok(!script.includes('/certificate sign "ca-ovpn"'));
+  }
+});
+
+test("una IP ya usada en el router (secret o conexion activa) omite a ese usuario", () => {
+  const script = fixedScript();
+  const guard =
+    ":if ([:len [/ppp secret find remote-address=10.10.10.50]] > 0 || [:len [/ppp active find address=10.10.10.50]] > 0) do={";
+  assert.ok(script.includes(guard));
+  const after = script.slice(script.indexOf(guard));
+  assert.ok(after.indexOf("} else={") < after.indexOf("/certificate add"));
+  // Y la guarda del nombre sigue antes que la de la IP.
+  assert.ok(script.indexOf('[/ppp secret find name="Daule_Ventas"]] > 0') < script.indexOf(guard));
+});
+
+test("un usuario sin IP valida no se crea", () => {
+  const script = fixedScript({ users: [{ name: "malo", password: "ClaveNueva9", ip: "10.10.10.x" }] });
+  assert.ok(!script.includes('/ppp secret add name="malo"'));
+  assert.ok(script.includes("[!!] malo no tiene una IP valida"));
+});
+
+test("con IP fija no toca firewall, NAT, pool, perfiles ni servidor", () => {
+  const script = fixedScript();
+  for (const forbidden of [
+    "/ip firewall",
+    "/ip pool",
+    "/ppp profile add",
+    "/ppp profile set",
+    "ovpn-server server set",
+    "ovpn-server server add",
+  ]) {
+    assert.ok(!script.includes(forbidden), `no deberia contener ${forbidden}`);
+  }
+});
+
+test("los certificados se llaman como el usuario, igual que los que ya existen", () => {
+  const script = fixedScript({ routerVersion: "v7", vpnName: "oficina" });
+  assert.ok(script.includes('/certificate add name="Daule_Ventas"'));
+  assert.ok(!script.includes("oficina-Daule_Ventas"));
+});
+
+test("el asistente (sin IP del router) sigue usando el perfil compartido", () => {
+  const script = generateAddUsersScript({
+    routerVersion: "v7",
+    vpnName: "oficina",
+    users: [{ name: "nuevo", password: "ClaveNueva9", ip: "10.10.10.50" }],
+  });
+  assert.ok(script.includes('profile="prof-oficina" comment="OpenVPN-Web"'));
+  assert.ok(!script.includes("remote-address="));
+  assert.ok(script.includes('/certificate add name="oficina-nuevo"'));
+});
+
+test("validateClientIp: dentro de la red, sin red/broadcast ni la del router", () => {
+  const net = "10.10.10.0/24";
+  assert.equal(validateClientIp("10.10.10.50", net, "10.10.10.1"), null);
+  assert.ok(validateClientIp("", net, "10.10.10.1"));
+  assert.ok(validateClientIp("10.10.11.5", net, "10.10.10.1").includes("fuera de la red"));
+  assert.ok(validateClientIp("10.10.10.0", net, "10.10.10.1"));
+  assert.ok(validateClientIp("10.10.10.255", net, "10.10.10.1"));
+  assert.ok(validateClientIp("10.10.10.1", net, "10.10.10.1").includes("router"));
+  assert.ok(validateClientIp("10.10.10.300", net, "10.10.10.1").includes("no es una IPv4"));
+});
+
+test("suggestClientIp propone la siguiente libre y salta las ocupadas", () => {
+  const net = "10.10.10.0/24";
+  assert.equal(suggestClientIp(net, "10.10.10.1", []), "10.10.10.2");
+  assert.equal(suggestClientIp(net, "10.10.10.1", ["10.10.10.50"]), "10.10.10.51");
+  // Al final de la red vuelve a buscar desde el principio.
+  assert.equal(suggestClientIp("10.10.10.0/30", "10.10.10.1", ["10.10.10.2"]), null);
+  assert.equal(suggestClientIp("10.10.10.0/29", "10.10.10.1", ["10.10.10.6"]), "10.10.10.2");
+  assert.equal(suggestClientIp("no-es-red", "10.10.10.1", []), null);
+});
+
+test("los scripts con variables de diagnostico e inspeccion van en un bloque { }", () => {
+  for (const script of [generateDiagnosticScript({}), generateInspectScript({})]) {
+    const body = script.split("\n").filter((l) => l && !l.startsWith("#"));
+    assert.equal(body[0], "{");
+    assert.equal(body[body.length - 1], "}");
+  }
+});
+
+test("el script de inspeccion dice que CA firmo el certificado del servidor", () => {
+  for (const routerVersion of ["v6", "v7-legacy", "v7"]) {
+    const script = generateInspectScript({ routerVersion });
+    assert.ok(script.includes("firmado por la CA"), routerVersion);
+  }
 });

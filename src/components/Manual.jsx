@@ -70,7 +70,7 @@ const STEPS = [
       "Servidor + usuarios — la primera vez, o si cambiaste la configuración. Es reejecutable: la CA y el servidor no se recrean.",
       "Añadir usuarios — para altas posteriores. Reutiliza la CA y el perfil existentes: quien esté conectado no se entera.",
       "Comprobar la VPN — diagnóstico de solo lectura. Revisa certificados, pool, perfil, servidor, usuarios, sesiones activas, firewall y NAT, y escribe un informe en la terminal.",
-      "Revocar acceso — corta el acceso de una persona: borra su /ppp secret, cierra su sesión y elimina su certificado.",
+      "Revocar acceso — corta el acceso de una persona: borra su /ppp secret, cierra su sesión y elimina su certificado. Al copiarlo o descargarlo, la web ofrece quitarlo de la lista: acéptalo, o el script «Servidor + usuarios» lo volvería a crear.",
     ],
     note: "Importar es mucho más fiable que pegar: el script lleva bloques condicionales :if y al pegarlo el terminal puede quedarse esperando llaves. El firmado tarda de 1 a 3 minutos por usuario en routers pequeños.",
   },
@@ -113,6 +113,23 @@ const STEPS = [
       "«Private Key Password» es la contraseña de esa MISMA persona: MikroTik exporta la llave privada cifrada y esa clave es la que la abre.",
     ],
     note: "Cada usuario tiene SU propia llave privada, cifrada con SU propia contraseña. La clave de un usuario no abre la llave de otro. Lo único común a todos es el certificado de la CA, que ya va embebido dentro de cada .ovpn.",
+  },
+  {
+    icon: "➕",
+    title: "Extra · Añadir clientes a un servidor que ya existe",
+    body: [
+      "Si el router ya tiene su servidor OpenVPN funcionando, no hace falta montarlo de nuevo ni pasar por el asistente: usa la sección «Añadir clientes» del menú. Los usuarios nuevos quedan igual que los que ya existen: misma CA, mismo servidor y puerto, mismo perfil y misma red.",
+    ],
+    list: [
+      "Datos del servidor: versión de RouterOS, IP pública, puerto y protocolo, los mismos que usan los clientes actuales.",
+      "CA (unidad de firma): la que ya existe; no se recrea ni se reexporta. Escribe su nombre o arrastra su .crt (se leen su nombre y caducidad y queda cargada para los .ovpn) o un .ovpn que ya conecta (además IP, puerto, protocolo y cifrado; su llave y contraseña se descartan).",
+      "Red, IP del router y perfil: la página trae una guía de dónde mirar en Winbox. El perfil está en PPP → Secrets (columna Profile de un usuario que ya funciona); su Local Address en PPP → Profiles es la IP del router; el pool, en IP → Pool.",
+      "IP de cada usuario nuevo: vacía = automática, se la da el pool del perfil como a los que ya existen. O una fija: dentro de la red, fuera del pool y que nadie use (PPP → Secrets y Active Connections).",
+      "El script comprueba que la CA existe y tiene llave privada, firma a cada usuario con ella y crea su /ppp secret con el mismo perfil (y su IP si es fija). No toca la CA, el servidor, el pool, el firewall ni el NAT.",
+      "Si un nombre o una IP ya están en uso en el router, ese usuario se omite en vez de pisar al que ya funciona.",
+      "En «Perfiles .ovpn», si subiste la CA, suelta solo el .crt + .key de cada usuario nuevo.",
+    ],
+    note: "La CA debe tener su llave privada en ESTE router (flag K en System → Certificates). Si solo se importó su .crt, no puede firmar clientes nuevos y el script se detiene sin tocar nada.",
   },
   {
     icon: "🔗",

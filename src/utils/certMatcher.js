@@ -11,6 +11,7 @@
 // ============================================================================
 
 import { certNameFor } from "./mikrotikGenerator.js";
+import { inspectCertificate } from "./certInfo.js";
 
 const CERT_HEADER = "-----BEGIN CERTIFICATE-----";
 const KEY_HEADER = /-----BEGIN (?:ENCRYPTED |RSA |EC )?PRIVATE KEY-----/;
@@ -115,8 +116,11 @@ export function classifyFiles(incoming, names, users, previous = { ca: null, byU
     result.byUser[user.id] = slot;
   }
 
-  // Un certificado suelto que no es de ningun usuario casi siempre es la CA.
-  if (!result.ca && leftoverCerts.length === 1) {
+  // Un certificado suelto que no es de ningun usuario casi siempre es la CA...
+  // salvo que se pueda leer y NO sea autofirmado: entonces es el de un cliente
+  // (por ejemplo, el de un usuario que ya existia en el router).
+  const canBeCa = (f) => inspectCertificate(f.text)?.selfSigned !== false;
+  if (!result.ca && leftoverCerts.length === 1 && canBeCa(leftoverCerts[0])) {
     result.ca = leftoverCerts[0];
     result.warnings.push(`"${leftoverCerts[0].name}" se tomo como certificado de la CA.`);
   } else {
@@ -133,6 +137,11 @@ export function classifyFiles(incoming, names, users, previous = { ca: null, byU
  * @returns {Array<{user:Object, cert:Object|null, key:Object|null, ready:boolean, missing:string[]}>}
  */
 export function buildUserStatus(users, assignment, hasCa) {
+  // CN de la CA, para comprobar que cada .crt lo firmo ELLA. Un .crt de otra
+  // CA (otro router, otra VPN) da un perfil que falla en el handshake TLS con
+  // un error poco claro: mejor pararlo aqui.
+  const caCn = hasCa && assignment.ca?.text ? inspectCertificate(assignment.ca.text)?.subjectCN : null;
+
   return users.map((user) => {
     const slot = assignment.byUser[user.id] ?? { cert: null, key: null };
     const missing = [];
@@ -140,6 +149,12 @@ export function buildUserStatus(users, assignment, hasCa) {
     if (!slot.cert) missing.push("su .crt");
     if (!slot.key) missing.push("su .key");
     if (!user.password) missing.push("su contrasena");
+    if (caCn && slot.cert) {
+      const issuer = inspectCertificate(slot.cert.text)?.issuerCN;
+      if (issuer && issuer !== caCn) {
+        missing.push(`un .crt firmado por la CA "${caCn}" (este lo firmo "${issuer}")`);
+      }
+    }
     return { user, cert: slot.cert, key: slot.key, ready: missing.length === 0, missing };
   });
 }

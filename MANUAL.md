@@ -85,14 +85,23 @@ pool, el modo de NAT y el tamaño de clave. Los valores por defecto sirven.
 
 ### Sobre el NAT
 
-El modo por defecto es **Automático**: el script mira si el router ya tiene
-reglas en `srcnat` y, si las hay, **las respeta y no crea ninguna**. Solo añade
-`masquerade` cuando no existe ninguna, y siempre al final de la cadena.
+El modo por defecto es **src-nat a la IP pública**: el tráfico de los clientes
+VPN sale traducido a la IP pública que indicaste, por la interfaz o lista de
+**Salida a Internet**. La regla se coloca la **primera** de `srcnat`, pero solo
+afecta a la VPN, porque filtra por `src-address=<red VPN>`.
 
-Esto evita un fallo real: en un router con la IP pública en la interfaz `lo` y
-salida por CGNAT, una regla `masquerade` colocada por delante traduce a la IP del
-enganche en vez de a la pública, y los clientes salen sin retorno — la VPN
-conecta pero no hay Internet.
+Así se evita un fallo real: en un router con la IP pública en la interfaz `lo` y
+salida por CGNAT, `masquerade` traduce a la IP del enganche en vez de a la
+pública, y los clientes salen sin retorno: la VPN conecta pero no hay Internet.
+
+Otros modos, en **Ajustes avanzados**:
+
+- **Masquerade**: traduce a la IP de la interfaz de salida. Solo sirve si esa
+  interfaz tiene una IP con retorno.
+- **No crear regla**: el router ya tiene la suya y se encarga.
+
+> Si en lugar de una IP escribiste un **dominio** (DDNS), RouterOS no admite un
+> dominio en `to-addresses` y el script usa `masquerade` automáticamente.
 
 ---
 
@@ -226,9 +235,74 @@ script comprueba que la CA y el perfil existen y solo da de alta a los nuevos.
 2. Cierra su sesión activa (`/ppp active remove`).
 3. Revoca y elimina su certificado y sus archivos exportados.
 
+Al copiar o descargar ese script, la web ofrece **quitar al usuario de la
+lista**. Acéptalo: si se queda, el script **Servidor + usuarios** lo volvería a
+crear la próxima vez que lo importes.
+
 > MikroTik no publica CRL a los clientes OpenVPN, así que **eliminar el
 > `/ppp secret` es lo que realmente bloquea al usuario**. El `.ovpn` que ya tenga
 > esa persona seguirá en su equipo, pero dejará de autenticar.
+
+---
+
+## Añadir clientes a un servidor que ya existe
+
+Si el router ya tiene su servidor OpenVPN funcionando, no hace falta montarlo de
+nuevo. Esto **no está en el asistente**: tiene su propia sección, **Añadir
+clientes** (`/agregar-clientes`), en una sola página y con sus propios datos.
+Los usuarios nuevos quedan **igual que los que ya existen**: misma CA, mismo
+servidor y puerto, mismo perfil y misma red.
+
+1. **Datos del servidor:**
+   - **Versión de RouterOS**, **IP pública**, **puerto** y **protocolo**: los
+     mismos que ya usan los clientes actuales. Van en los `.ovpn`.
+   - **CA (unidad de firma):** la que ya existe en el router. **No se recrea ni
+     se vuelve a exportar.** Escribe su nombre (System → Certificates, con flag
+     `K`) o **arrastra** a la zona de abajo:
+     - con el `.crt` de la CA (el `ca-….crt` de Files) se leen su nombre y su
+       caducidad, y queda cargada para los `.ovpn`;
+     - con un `.ovpn` que ya conecta se leen además IP, puerto, protocolo y
+       cifrado. Su llave privada y su contraseña se descartan.
+   - **Red, IP del router y perfil:** la página trae una guía de dónde mirar
+     cada dato en Winbox (y el comando de terminal equivalente):
+
+     | Dato | Dónde |
+     |------|-------|
+     | Puerto y protocolo | PPP → OVPN Servers (7.17+) o PPP → Interface → OVPN Server |
+     | CA | System → Certificates: flags `K` y `A`. Su `.crt` suele estar en Files |
+     | Perfil de los usuarios | PPP → Secrets, columna Profile de uno que ya funciona |
+     | Red e IP del router | PPP → Profiles → ese perfil: Local Address. Máscara: Netmask del servidor OVPN. La red también está en la regla srcnat del NAT |
+     | Pool | IP → Pool: el rango del Remote Address del perfil |
+     | IP ocupadas | PPP → Secrets (Remote Address) y PPP → Active Connections |
+2. **Usuarios nuevos:** añade los que vas a crear. La IP de cada uno:
+   - **vacía (automática):** se la da el pool del perfil, igual que a los
+     usuarios que ya existen. Es lo normal si la red entera es pool;
+   - **fija:** dentro de la red, **fuera del pool** y que nadie use. La web
+     comprueba que esté en la red; el pool y las ocupadas revísalos en el router
+     (el script, de todos modos, omite al usuario si su IP ya está en uso).
+3. **Script para el router:** descárgalo e impórtalo con `/import`. Desde aquí
+   también puedes revocar a un usuario recién creado.
+4. **Perfiles .ovpn:** si subiste la CA ya está cargada, así que suelta solo el
+   `.crt` + `.key` de cada usuario nuevo (los deja el script en **Files**).
+
+El script de añadir:
+
+- Comprueba que la CA existe **y tiene llave privada**, y muestra cuándo caduca.
+  Si algo falla se detiene **antes** de crear nada.
+- **No toca la CA:** no la crea, no la borra y no reexporta su `.crt` (solo lo
+  exporta si falta en Files y no lo subiste a la web).
+- Firma a cada usuario con esa CA y crea su `/ppp secret` con el **mismo
+  perfil** que los existentes y, si la tiene, su IP fija (`remote-address`).
+- Si un nombre o una IP ya están en uso en el router, **omite** a ese usuario en
+  vez de pisar al que ya funciona.
+- No toca el servidor, el pool, el firewall ni el NAT.
+
+Los certificados nuevos se llaman como el usuario, igual que los existentes:
+`Daule_Ventas.crt`, no `vpn1-Daule_Ventas.crt`.
+
+> La CA tiene que tener su llave privada en **este** router (flag `K` en
+> System → Certificates). Si solo se importó su `.crt`, no puede firmar clientes
+> nuevos. Los certificados nuevos tampoco duran más que la CA.
 
 ---
 

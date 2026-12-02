@@ -15,6 +15,8 @@
 //    1. generateServerScript()      -> .rsc: servidor + usuarios (idempotente)
 //    2. generateAddUsersScript()    -> .rsc: SOLO anade usuarios al servidor existente
 //    3. generateRevokeUsersScript() -> .rsc: revoca usuarios (corta su acceso)
+//    3b. generateDiagnosticScript() -> .rsc: diagnostico de solo lectura
+//    3c. generateInspectScript()    -> .rsc: inventario de un servidor YA EXISTENTE
 //    4. generateOvpnFile()          -> .ovpn del cliente (Windows/Android/iOS/Linux/Mac)
 //    5. generateClientRouterScript()-> .rsc: otro MikroTik como cliente (site-to-site)
 //
@@ -31,6 +33,7 @@
 import {
   escapeRos,
   sanitizeName,
+  sanitizeObjectName,
   parseCidr,
   ipToInt,
   intToIp,
@@ -228,6 +231,48 @@ export function validateGateway(gateway, cidr, poolRange) {
   return null;
 }
 
+/**
+ * IP fija de un cliente en un servidor existente: tiene que estar dentro de la
+ * red (la que el NAT ya cubre), sin ser la de red, la de broadcast ni la del
+ * router. @returns {string|null} mensaje de error, o null si es valida.
+ */
+export function validateClientIp(ip, cidr, routerIp) {
+  const value = String(ip ?? "").trim();
+  if (!value) return "Falta la IP.";
+  if (!isValidIp(value)) return `${value} no es una IPv4 valida.`;
+  const parsed = parseCidr(cidr);
+  if (!parsed.ok) return null; // el error de la red se reporta aparte
+  const { netInt, broadcast } = networkBounds(parsed.ip, parsed.prefix);
+  const n = ipToInt(value);
+  if (n <= netInt || n >= broadcast)
+    return `${value} está fuera de la red ${intToIp(netInt)}/${parsed.prefix} (o es su dirección de red o de broadcast).`;
+  if (value === String(routerIp ?? "").trim()) return `${value} es la IP del router en la red.`;
+  return null;
+}
+
+/**
+ * Siguiente IP libre de la red para un cliente nuevo: la primera despues de la
+ * mas alta ya usada (o del router), saltando las ocupadas. null si no queda.
+ */
+export function suggestClientIp(cidr, routerIp, taken = []) {
+  const parsed = parseCidr(cidr);
+  if (!parsed.ok) return null;
+  const { netInt, broadcast } = networkBounds(parsed.ip, parsed.prefix);
+  const used = new Set(
+    [routerIp, ...taken].filter((ip) => isValidIp(String(ip ?? "").trim())).map((ip) => ipToInt(ip.trim()))
+  );
+  const inside = [...used].filter((n) => n > netInt && n < broadcast);
+  const start = inside.length ? Math.max(...inside) + 1 : netInt + 1;
+  // Primero hacia arriba desde la mas alta; si se acaba la red, desde el principio.
+  for (const [from, to] of [
+    [start, broadcast - 1],
+    [netInt + 1, start - 1],
+  ]) {
+    for (let n = from; n <= to; n++) if (!used.has(n)) return intToIp(n);
+  }
+  return null;
+}
+
 /** Lista de DNS validos a partir de un texto separado por comas/espacios. */
 export function parseDnsList(dns) {
   return String(dns ?? "")
@@ -251,8 +296,36 @@ export function parseDnsList(dns) {
  *
  * En AMBOS casos un servidor atiende a TODOS sus usuarios: la CA y el perfil
  * son comunes, y cada usuario solo anade su certificado y su /ppp secret.
+ *
+ * Servidor EXISTENTE: si la CA o el perfil se crearon a mano (o con otra
+ * herramienta) no siguen nuestra convencion. caName y profileName permiten
+ * indicar los nombres reales; vacios, se usan los deducidos.
  */
-export function resolveNames({ routerVersion = "v7", vpnName = VPN_DEFAULTS.vpnName } = {}) {
+export function resolveNames({
+  routerVersion = "v7",
+  vpnName = VPN_DEFAULTS.vpnName,
+  caName = "",
+  profileName = "",
+  plainCerts = false,
+} = {}) {
+  const base = baseNames(routerVersion, vpnName);
+  const ca = sanitizeObjectName(caName).trim();
+  const prof = sanitizeObjectName(profileName).trim();
+  return {
+    ...base,
+    ca: ca || base.ca,
+    prof: prof || base.prof,
+    // Con una CA propia (ca-ovpn, "CA Matriz"...) los certificados de los
+    // usuarios no siguen nuestra convencion de prefijo: se llaman como el
+    // usuario, igual que los que ya existen (Daule_Admin.crt, no vpn1-Daule_Admin).
+    // Lo mismo en un servidor existente (plainCerts), aunque su CA se detecte.
+    certPrefix: ca || plainCerts ? "" : base.certPrefix,
+    customCa: Boolean(ca),
+    customProfile: Boolean(prof),
+  };
+}
+
+function baseNames(routerVersion, vpnName) {
   const singleton = routerVersion === "v6" || routerVersion === "v7-legacy";
   const vpn = sanitizeName(vpnName, VPN_DEFAULTS.vpnName, 16);
 
@@ -308,15 +381,63 @@ const waitSigned = (name) =>
 /**
  * Bloque que crea (o recrea) UN usuario del servidor VPN: certificado de
  * cliente firmado por la CA del servidor + /ppp secret + exportacion.
- * Es idempotente: si el usuario ya existe lo regenera, sin tocar a los demas.
+ *
+ * - skipExisting = false (script del servidor): si el usuario ya existe lo
+ *   regenera, sin tocar a los demas.
+ * - skipExisting = true (script de anadir): si ya hay un /ppp secret con ese
+ *   nombre NO lo toca. Pisarlo le cambiaria la clave y le cortaria la sesion a
+ *   alguien que ya funciona, justo lo que este script promete no hacer.
  */
-function buildUserBlock({ names, user, days, keySize }) {
+function buildUserBlock({ names, user, days, keySize, skipExisting = false, profileExpr, address = null }) {
   const login = sanitizeName(user.name, "cliente1");
+  const L = [];
+  const lines = userLines({ names, login, user, days, keySize, profileExpr, address });
+  const indent = (n) => (l) => (l ? `${" ".repeat(n)}${l}` : l);
+
+  if (skipExisting) {
+    L.push(`# ---- Usuario "${login}"${address ? ` (IP ${address.remote})` : ""} ----`);
+    L.push(`:if ([:len [/ppp secret find name="${login}"]] > 0) do={`);
+    L.push(
+      `  :put "[!!] ${login} ya existe en el router: se omite para no pisar su acceso. Para regenerarlo, revocalo primero."`
+    );
+    L.push("} else={");
+    if (address) {
+      // Una IP fija repetida tumbaria a quien ya la usa: otro secret con ella o
+      // una conexion activa que la recibio del pool.
+      L.push(
+        `  :if ([:len [/ppp secret find remote-address=${address.remote}]] > 0 || [:len [/ppp active find address=${address.remote}]] > 0) do={`
+      );
+      L.push(
+        `    :put "[!!] La IP ${address.remote} ya esta en uso en el router: ${login} se omite. Elige otra IP libre."`
+      );
+      L.push("  } else={");
+      L.push(...lines.map(indent(4)));
+      L.push("  }");
+    } else {
+      L.push(...lines.map(indent(2)));
+    }
+    L.push("}");
+    L.push("");
+    return L;
+  }
+
+  L.push(`# ---- Usuario "${login}" ----`);
+  L.push(...lines);
+  L.push("");
+  return L;
+}
+
+/**
+ * Comandos que dan de alta a un usuario (sin cabecera ni guarda).
+ * profileExpr: el perfil PPP entre comillas; null = sin perfil (servidor
+ * existente sin perfil indicado: la IP va en el propio secret).
+ * address: { local, remote } = IP fija del usuario y la del router en la red.
+ */
+function userLines({ names, login, user, days, keySize, profileExpr = `"${names.prof}"`, address = null }) {
   const cert = certNameFor(names, login);
   const pass = escapeRos(user.password || "");
   const L = [];
 
-  L.push(`# ---- Usuario "${login}" ----`);
   L.push(`:put "Creando usuario ${login}..."`);
   // Limpieza SOLO de este usuario.
   L.push(`/ppp secret remove [find name="${login}"]`);
@@ -332,13 +453,28 @@ function buildUserBlock({ names, user, days, keySize }) {
   L.push(waitSigned(`"${cert}"`));
   L.push(`/certificate set [find name="${cert}"] trusted=yes`);
   // Credenciales PPP con las que se autentica el cliente.
+  const profileParam = profileExpr === null ? "" : ` profile=${profileExpr}`;
+  // Con perfil, el secret solo lleva su IP: el local-address (y el DNS, etc.)
+  // los pone el perfil, igual que a los usuarios que ya existen. Sin perfil,
+  // la IP del router va tambien en el propio secret.
+  const viaProfile = address && profileExpr !== null;
+  const addressParam = !address
+    ? ""
+    : viaProfile
+      ? ` remote-address=${address.remote}`
+      : ` local-address=${address.local} remote-address=${address.remote}`;
   L.push(
-    `/ppp secret add name="${login}" password="${pass}" service=ovpn profile="${names.prof}" comment="OpenVPN-Web"`
+    `/ppp secret add name="${login}" password="${pass}" service=ovpn${profileParam}${addressParam} comment="OpenVPN-Web"`
   );
+  if (viaProfile) {
+    // Un perfil sin local-address dejaria el tunel sin IP del lado del router.
+    L.push(
+      `:if ([:len [:tostr [/ppp profile get [find name=${profileExpr}] local-address]]] = 0) do={ /ppp secret set [find name="${login}"] local-address=${address.local} }`
+    );
+  }
   // Exportacion: la .key sale CIFRADA con la contrasena del usuario.
   L.push(`/certificate export-certificate "${cert}" export-passphrase="${pass}" file-name="${cert}"`);
   L.push(`:put "  -> ${cert}.crt y ${cert}.key listos en Files"`);
-  L.push("");
   return L;
 }
 
@@ -353,7 +489,7 @@ function buildUserBlock({ names, user, days, keySize }) {
 function buildCaExportBlock(names) {
   return [
     "# --- EXPORTAR LA CA (el MISMO archivo para todos los usuarios) ---",
-    "# Este .crt es el que se sube en la pestana 'Configurar' de la web.",
+    "# Este .crt es el que se sube en el paso 4 (Perfiles) de la web.",
     `/file remove [find name="${names.ca}.crt"]`,
     `/certificate export-certificate "${names.ca}" file-name="${names.ca}"`,
     `:put "  -> ${names.ca}.crt listo en Files"`,
@@ -362,12 +498,12 @@ function buildCaExportBlock(names) {
 }
 
 /** Cabecera comun de todos los scripts. */
-function header(title, names, extra = []) {
+function header(title, names, extra = [], labels = {}) {
   return [
     "# ============================================================",
     `# ${title}`,
     "# Generado por Web OpenVPN - MAAT",
-    `# CA: ${names.ca}   Perfil: ${names.prof}   Servidor: ${names.server || "unico (RouterOS 6/7.0-7.16)"}`,
+    `# CA: ${labels.ca ?? names.ca}   Perfil: ${labels.prof ?? names.prof}   Servidor: ${labels.server ?? (names.server || "unico (RouterOS 6/7.0-7.16)")}`,
     ...extra.map((l) => `# ${l}`),
     "#",
     "# >>> EJECUTALO CON:  /import file-name=<archivo>.rsc  <<<",
@@ -667,34 +803,114 @@ export function generateServerScript({
 export function generateAddUsersScript({
   routerVersion = "v7",
   vpnName = VPN_DEFAULTS.vpnName,
+  caName = "",
+  profileName = "",
   users = [],
   daysValid = VPN_DEFAULTS.daysValid,
   keySize = VPN_DEFAULTS.keySize,
+  localAddress = "",
+  network = "",
+  // "always": borra y reexporta el .crt de la CA (asistente). "if-missing": lo
+  // exporta solo si no esta en Files. "never": ya se tiene (se subio a la web).
+  exportCa = "always",
 } = {}) {
-  const names = resolveNames({ routerVersion, vpnName });
+  // Con localAddress es un servidor EXISTENTE: cada usuario lleva su IP fija
+  // en la red que ya tiene el router (la que el NAT ya cubre), y el router es
+  // localAddress dentro de esa red. Sin el, el asistente: perfil compartido.
+  const fixed = isValidIp(localAddress);
+  // En un servidor existente los certificados se llaman como el usuario, igual
+  // que los que ya tiene (Daule_Admin, no vpn1-Daule_Admin).
+  const names = resolveNames({ routerVersion, vpnName, caName, profileName, plainCerts: fixed });
   const days = normalizeDays(daysValid);
   const size = normalizeKeySize(keySize);
+  const safeLocal = fixed ? escapeRos(localAddress) : "";
+  // Perfil: en el asistente, el de la VPN. En un servidor existente, solo si
+  // se escribio uno; si no, la IP de cada secret basta.
+  const useProfile = !fixed || names.customProfile;
 
-  const L = header(`ANADIR ${users.length} USUARIO(S) al servidor OpenVPN`, names, [
-    "Usa la CA y el perfil que ya existen: no toca el servidor ni al resto de usuarios.",
-    "Requiere que el servidor ya este creado en este router.",
-  ]);
+  const L = header(
+    `ANADIR ${users.length} USUARIO(S) al servidor OpenVPN`,
+    names,
+    fixed
+      ? [
+          useProfile
+            ? `Red ${network || "de la VPN"}: perfil ${names.prof}; IP fija o, sin ella, la del pool del perfil.`
+            : `Red ${network || "de la VPN"}: el router es ${safeLocal} y cada usuario nuevo lleva su IP fija.`,
+          "No toca la CA, el servidor, el pool, el firewall ni el NAT: solo anade usuarios.",
+        ]
+      : [
+          "Usa la CA y el perfil que ya existen: no toca el servidor ni al resto de usuarios.",
+          "Requiere que el servidor ya este creado en este router.",
+        ],
+    fixed && !useProfile ? { prof: "ninguno (IP fija en cada usuario)" } : {}
+  );
 
-  L.push("# --- Comprobacion previa: el servidor debe existir ---");
+  L.push("# --- Comprobacion previa: la CA (unidad de firma) debe existir ---");
   L.push(`:if ([:len [/certificate find name="${names.ca}"]] = 0) do={`);
-  L.push(`  :error "No existe la CA ${names.ca}. Ejecuta primero el script del SERVIDOR."`);
+  L.push(
+    `  :error "No existe la CA '${names.ca}'. ${fixed ? "Revisa el nombre en System > Certificates." : "Ejecuta primero el script del SERVIDOR o revisa el nombre."}"`
+  );
   L.push("}");
-  L.push(`:if ([:len [/ppp profile find name="${names.prof}"]] = 0) do={`);
-  L.push(`  :error "No existe el perfil ${names.prof}. Ejecuta primero el script del SERVIDOR."`);
+  // La CA es la unidad de firma: sin su llave privada no puede firmar a nadie.
+  // Pasa si se importo solo el .crt (por ejemplo, desde otro router).
+  L.push(`:if ([/certificate get [find name="${names.ca}"] private-key] = false) do={`);
+  L.push(
+    `  :error "La CA '${names.ca}' no tiene llave privada en este router: no puede firmar certificados nuevos."`
+  );
   L.push("}");
+  if (useProfile) {
+    L.push(`:if ([:len [/ppp profile find name="${names.prof}"]] = 0) do={`);
+    L.push(
+      `  :error "No existe el perfil '${names.prof}'. ${fixed ? "Revisa el nombre en PPP > Profiles o deja el campo vacio." : "Ejecuta primero el script del SERVIDOR o revisa el nombre."}"`
+    );
+    L.push("}");
+  }
+  L.push(
+    `:put "CA '${names.ca}' OK: los usuarios nuevos se firman con esa CA${useProfile ? ` y usan el perfil '${names.prof}'` : ""}."`
+  );
+  if (fixed) {
+    // Concatenado (no "$[...]"): el nombre de la CA va entre comillas.
+    L.push(
+      `:put ("  La CA caduca: " . [/certificate get [find name="${names.ca}"] invalid-after] . ". Los certificados nuevos dejan de valer en esa fecha.")`
+    );
+  }
   L.push("");
 
-  // La CA se reexporta: hace falta para el .ovpn de los usuarios nuevos y puede
-  // que ya no este en Files (se borra a mano con frecuencia).
-  L.push(...buildCaExportBlock(names));
+  // El .crt de la CA hace falta para el .ovpn de los usuarios nuevos. En un
+  // servidor existente no se toca: si ya se subio a la web no se exporta, y si
+  // no, solo se exporta cuando no esta en Files (nunca se borra el que hay).
+  if (exportCa === "always") L.push(...buildCaExportBlock(names));
+  else if (exportCa === "if-missing") {
+    L.push("# --- CA: se usa la que ya existe; solo se exporta si falta su .crt en Files ---");
+    L.push(`:if ([:len [/file find name="${names.ca}.crt"]] = 0) do={`);
+    L.push(`  /certificate export-certificate "${names.ca}" file-name="${names.ca}"`);
+    L.push(`  :put "  -> ${names.ca}.crt exportado a Files (no estaba)"`);
+    L.push("}");
+    L.push("");
+  }
 
   for (const user of users) {
-    L.push(...buildUserBlock({ names, user, days, keySize: size }));
+    // Sin IP: con perfil, la reparte su pool (igual que a los que ya existen);
+    // sin perfil no habria de donde sacarla, asi que se omite.
+    const hasIp = isValidIp(String(user.ip ?? "").trim());
+    if (fixed && !hasIp && (!useProfile || String(user.ip ?? "").trim())) {
+      const login = sanitizeName(user.name, "cliente1");
+      L.push(`# ---- Usuario "${login}": sin IP valida, se omite ----`);
+      L.push(`:put "[!!] ${login} no tiene una IP valida: se omite."`);
+      L.push("");
+      continue;
+    }
+    L.push(
+      ...buildUserBlock({
+        names,
+        user,
+        days,
+        keySize: size,
+        skipExisting: true,
+        profileExpr: useProfile ? undefined : null,
+        address: fixed && hasIp ? { local: safeLocal, remote: escapeRos(user.ip.trim()) } : null,
+      })
+    );
   }
 
   L.push(':put "Usuarios anadidos correctamente."');
@@ -714,9 +930,13 @@ export function generateAddUsersScript({
 export function generateRevokeUsersScript({
   routerVersion = "v7",
   vpnName = VPN_DEFAULTS.vpnName,
+  caName = "",
   users = [],
+  plainCerts = false,
 } = {}) {
-  const names = resolveNames({ routerVersion, vpnName });
+  // caName / plainCerts importan: con una CA propia o en un servidor existente
+  // los certificados no llevan prefijo.
+  const names = resolveNames({ routerVersion, vpnName, caName, plainCerts });
 
   const L = header(`REVOCAR ${users.length} USUARIO(S) del servidor OpenVPN`, names, [
     "Elimina credenciales, sesion activa, certificado y archivos exportados.",
@@ -782,6 +1002,9 @@ export function generateDiagnosticScript({
   L.push("# >>> /import file-name=<archivo>.rsc  <<<");
   L.push("# ============================================================");
   L.push("");
+  // Usa variables (:local): todo dentro de un bloque { } para que sobrevivan
+  // entre lineas al importar.
+  L.push("{");
   L.push(':put "=================================================="');
   L.push(`:put "  DIAGNOSTICO VPN ${names.vpn}"`);
   L.push(':put "=================================================="');
@@ -844,8 +1067,10 @@ export function generateDiagnosticScript({
   L.push(":foreach a in=[/ppp active find] do={");
   L.push('  :local ip [/ppp active get $a address]');
   L.push('  :put "    - $[/ppp active get $a name] con IP $ip"');
-  L.push(`  :if ([:typeof [:find $ip "${network.split("/")[0].split(".").slice(0, 3).join(".")}."]] = "nil") do={`);
-  L.push(`    :put "      [!!] Esa IP NO parece de la red ${network}: las reglas de NAT y firewall"`);
+  // Pertenencia real a la subred con el operador 'in' de RouterOS: comparar los
+  // tres primeros octetos solo valia para /24 y daba falsos avisos con /16 o /30.
+  L.push(`  :if (!([:toip $ip] in ${safeNet})) do={`);
+  L.push(`    :put "      [!!] Esa IP NO es de la red ${safeNet}: las reglas de NAT y firewall"`);
   L.push('    :put "           filtradas por esa red no le aplicaran. Revisa que el usuario"');
   L.push(`    :put "           use el perfil ${names.prof}."`);
   L.push("  }");
@@ -893,7 +1118,125 @@ export function generateDiagnosticScript({
   L.push(':put "=================================================="');
   L.push(':put "  FIN DEL DIAGNOSTICO"');
   L.push(':put "=================================================="');
+  L.push("}");
 
+  return L.join("\n") + "\n";
+}
+
+// ============================================================================
+//  3c. INVENTARIO DE UN SERVIDOR EXISTENTE
+// ============================================================================
+
+/**
+ * Script .rsc de SOLO LECTURA para un router que ya tiene su servidor OpenVPN.
+ * Lista lo que hace falta para anadirle clientes sin recrear nada:
+ *
+ *   - Las CA del router y si conservan su llave privada (sin ella no firman).
+ *   - Los perfiles PPP.
+ *   - El servidor OVPN: puerto, protocolo, certificado y perfil por defecto.
+ *   - Los usuarios OpenVPN que ya existen (para no repetir nombres).
+ *
+ * Con eso el administrador escribe en la web el nombre exacto de la CA y del
+ * perfil, y la misma IP publica y puerto que ya usan sus clientes.
+ */
+/**
+ * Lineas que muestran que CA firmo el certificado de un servidor: es la CA con
+ * la que hay que firmar a los clientes nuevos. Solo lee.
+ */
+function signedByLines(certExpr, indent) {
+  return [
+    `${indent}:local sc ${certExpr}`,
+    `${indent}:local sca ""`,
+    `${indent}:do { :set sca [:tostr [/certificate get [find name=$sc] ca]] } on-error={}`,
+    `${indent}:if ($sca = "") do={ :do { :set sca ("emisor " . [:tostr [/certificate get [find name=$sc] issuer]]) } on-error={ :set sca "?" } }`,
+    `${indent}:put "${indent}  firmado por la CA: $sca  <- con esta se firman los clientes nuevos"`,
+  ];
+}
+
+export function generateInspectScript({ routerVersion = "v7" } = {}) {
+  const singleton = routerVersion === "v6" || routerVersion === "v7-legacy";
+  const L = [];
+  L.push("# ============================================================");
+  L.push("# INSPECCIONAR el servidor OpenVPN que ya existe");
+  L.push("# Generado por Web OpenVPN - MAAT");
+  L.push("#");
+  L.push("# SOLO LEE: no modifica nada del router.");
+  L.push("# >>> /import file-name=<archivo>.rsc  <<<");
+  L.push("# ============================================================");
+  L.push("");
+  // Usa variables (:local): todo dentro de un bloque { }.
+  L.push("{");
+  L.push(':put "=================================================="');
+  L.push(':put "  SERVIDOR OPENVPN EXISTENTE"');
+  L.push(':put "  RouterOS $[/system resource get version]"');
+  L.push(':put "=================================================="');
+  L.push("");
+
+  // 1. Autoridades certificadoras
+  L.push(':put "--- 1. AUTORIDADES CERTIFICADORAS (la unidad de firma) ---"');
+  L.push(":local nCa 0");
+  L.push(":foreach c in=[/certificate find] do={");
+  L.push('  :local ku [:tostr [/certificate get $c key-usage]]');
+  L.push('  :if ([:typeof [:find $ku "key-cert-sign"]] != "nil") do={');
+  L.push("    :set nCa ($nCa + 1)");
+  L.push('    :local cn [/certificate get $c name]');
+  L.push('    :local pk [/certificate get $c private-key]');
+  L.push('    :put "  CA: $cn"');
+  L.push('    :put "      llave privada=$pk  trusted=$[/certificate get $c trusted]  caduca=$[/certificate get $c invalid-after]"');
+  L.push('    :if ($pk = false) do={ :put "      [!!] Sin llave privada: NO puede firmar clientes nuevos en este router." }');
+  L.push("  }");
+  L.push("}");
+  L.push(':if ($nCa = 0) do={ :put "  [!!] No hay ninguna CA: este router no tiene servidor que reutilizar. Usa el modo Servidor nuevo." }');
+  L.push("");
+
+  // 2. Servidor OVPN
+  L.push(':put "--- 2. SERVIDOR OpenVPN ---"');
+  if (singleton) {
+    L.push(':put "  enabled=$[/interface ovpn-server server get enabled]  puerto=$[/interface ovpn-server server get port]"');
+    if (routerVersion !== "v6") {
+      L.push(':put "  protocolo=$[/interface ovpn-server server get protocol]"');
+    }
+    L.push(':put "  certificado=$[/interface ovpn-server server get certificate]"');
+    L.push(...signedByLines("[:tostr [/interface ovpn-server server get certificate]]", "  "));
+    L.push(':put "  perfil por defecto=$[/interface ovpn-server server get default-profile]"');
+  } else {
+    L.push(":foreach s in=[/interface ovpn-server server find] do={");
+    L.push('  :put "  $[/interface ovpn-server server get $s name]: puerto=$[/interface ovpn-server server get $s port] protocolo=$[/interface ovpn-server server get $s protocol] disabled=$[/interface ovpn-server server get $s disabled]"');
+    L.push('  :put "      certificado=$[/interface ovpn-server server get $s certificate]  perfil por defecto=$[/interface ovpn-server server get $s default-profile]"');
+    L.push(...signedByLines("[:tostr [/interface ovpn-server server get $s certificate]]", "    "));
+    L.push("}");
+    L.push(':if ([:len [/interface ovpn-server server find]] = 0) do={ :put "  [!!] No hay ningun servidor OVPN." }');
+  }
+  L.push("");
+
+  // 3. Perfiles PPP
+  L.push(':put "--- 3. PERFILES PPP ---"');
+  L.push(":foreach p in=[/ppp profile find] do={");
+  L.push('  :put "  $[/ppp profile get $p name]  local-address=$[/ppp profile get $p local-address]  remote-address=$[/ppp profile get $p remote-address]"');
+  L.push("}");
+  L.push("");
+
+  // 4. Usuarios OpenVPN existentes
+  L.push(':put "--- 4. USUARIOS OpenVPN QUE YA EXISTEN ---"');
+  L.push(":local nU 0");
+  L.push(":foreach u in=[/ppp secret find] do={");
+  L.push("  :local sv [/ppp secret get $u service]");
+  L.push('  :if ($sv = "ovpn" || $sv = "any") do={');
+  L.push("    :set nU ($nU + 1)");
+  L.push('    :put "  $[/ppp secret get $u name]  perfil=$[/ppp secret get $u profile]  ip=$[/ppp secret get $u remote-address]"');
+  L.push("  }");
+  L.push("}");
+  L.push(':put "  Total: $nU. No repitas estos nombres ni estas IP."');
+  L.push(':put "  Conectados ahora (IP en uso):"');
+  L.push(':foreach a in=[/ppp active find] do={ :put "    $[/ppp active get $a name]  $[/ppp active get $a address]" }');
+  L.push("");
+
+  L.push(':put "=================================================="');
+  L.push(':put "  En la web escribe: la CA que firmo el servidor (con llave"');
+  L.push(':put "  privada), la red y la IP del router en ella (local-address"');
+  L.push(':put "  del perfil) y una IP libre para cada usuario nuevo."');
+  L.push(':put "=================================================="');
+  L.push("}");
   return L.join("\n") + "\n";
 }
 
