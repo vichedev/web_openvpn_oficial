@@ -56,11 +56,11 @@ el panel de resumen muestra siempre la configuración actual.
    - **RouterOS 7.17+** — multi-instancia: varias VPN independientes por router.
 2. Completa cómo llegan los clientes:
    - **IP pública o dominio** del MikroTik.
-   - **Puerto** — 1194 es el estándar, pero vale cualquiera. El botón 🎲 sortea
+   - **Puerto** — 1194 es el estándar, pero vale cualquiera. El botón del dado sortea
      uno entre 10000 y 49151, fuera de los puertos conocidos y del rango efímero
      que usa el propio router. Un puerto alto recibe muchos menos escaneos.
    - **Protocolo** — UDP recomendado; en RouterOS 6 se fuerza TCP.
-3. **Red VPN** — el rango privado que se reparte entre los usuarios. El botón 🎲
+3. **Red VPN** — el rango privado que se reparte entre los usuarios. El botón del dado
    sortea una red `/24` privada evitando las típicas de casa (`192.168.0/1/88`),
    que chocarían con la LAN de quien se conecta.
 4. **Salida a Internet** — la interfaz por la que sale el tráfico de la VPN.
@@ -108,7 +108,7 @@ Otros modos, en **Ajustes avanzados**:
 ## Paso 2 — Usuarios
 
 1. Escribe el **nombre** (sin espacios ni acentos; se limpia solo) y la
-   **contraseña**. El botón 🎲 genera una contraseña aleatoria segura y el
+   **contraseña**. El botón **Generar** crea una contraseña aleatoria segura y el
    medidor avisa si la escrita es débil.
 2. Pulsa **Añadir usuario**. Repite para cada persona.
 

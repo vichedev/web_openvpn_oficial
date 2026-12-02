@@ -4,6 +4,7 @@
 // ============================================================================
 import React, { useState } from "react";
 import { generatePassword, checkPassword } from "../../utils/password";
+import { LuCheck, LuCircleAlert, LuCopy, LuDices, LuDownload, LuEye, LuEyeOff, LuX } from "react-icons/lu";
 
 /** Etiqueta + control + pista + error de validación. */
 export const Field = ({ label, hint, error, children, className = "" }) => (
@@ -13,8 +14,9 @@ export const Field = ({ label, hint, error, children, className = "" }) => (
     </label>
     {children}
     {error ? (
-      <p className="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 leading-snug">
-        ⚠ {error}
+      <p className="mt-1.5 flex items-start gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 leading-snug">
+        <LuCircleAlert aria-hidden="true" className="w-3.5 h-3.5 mt-px shrink-0" />
+        <span>{error}</span>
       </p>
     ) : hint ? (
       <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-snug">{hint}</p>
@@ -113,9 +115,9 @@ export const PasswordField = ({ label = "Contrasena", value, onChange, hint, err
             onClick={() => setVisible((v) => !v)}
             title={visible ? "Ocultar" : "Mostrar"}
             aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-lg opacity-70 hover:opacity-100"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 opacity-80 hover:opacity-100"
           >
-            {visible ? "🙈" : "👁️"}
+            {visible ? <LuEyeOff className="w-4 h-4" /> : <LuEye className="w-4 h-4" />}
           </button>
         </div>
         <button
@@ -125,9 +127,10 @@ export const PasswordField = ({ label = "Contrasena", value, onChange, hint, err
             setVisible(true);
           }}
           title="Generar una contraseña aleatoria segura"
-          className="px-3 rounded-xl text-sm font-semibold bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-sky-500/20 transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 rounded-xl text-sm font-semibold bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-sky-500/20 transition-colors whitespace-nowrap"
         >
-          🎲 Generar
+          <LuDices className="w-4 h-4" />
+          Generar
         </button>
       </div>
 
@@ -210,17 +213,19 @@ export const ScriptBox = ({ title, subtitle, script, fileName, tone = "sky", onU
         <div className="flex gap-2 shrink-0">
           <button
             onClick={copy}
-            className={`px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition-all ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition-all ${
               copied ? "bg-emerald-500" : "bg-slate-600 hover:bg-slate-700 hover:-translate-y-0.5"
             }`}
           >
-            {copied ? "✓ Copiado" : "📋 Copiar"}
+            {copied ? <LuCheck className="w-4 h-4" /> : <LuCopy className="w-4 h-4" />}
+            {copied ? "Copiado" : "Copiar"}
           </button>
           <button
             onClick={download}
-            className={`bg-gradient-to-r ${tones[tone]} text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg transition-all hover:-translate-y-0.5`}
+            className={`inline-flex items-center gap-1.5 bg-gradient-to-r ${tones[tone]} text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg transition-all hover:-translate-y-0.5`}
           >
-            💾 Descargar .rsc
+            <LuDownload className="w-4 h-4" />
+            Descargar .rsc
           </button>
         </div>
       </div>
@@ -241,7 +246,8 @@ export const ScriptBox = ({ title, subtitle, script, fileName, tone = "sky", onU
 };
 
 /** Aviso en color, para notas y advertencias. */
-export const Callout = ({ tone = "blue", icon, title, children }) => {
+/** icon: un componente de icono (p. ej. LuTriangleAlert), no un emoji. */
+export const Callout = ({ tone = "blue", icon: Icon, title, children }) => {
   const tones = {
     blue: "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-700 text-blue-800 dark:text-blue-300",
     amber:
@@ -254,7 +260,7 @@ export const Callout = ({ tone = "blue", icon, title, children }) => {
     <div className={`rounded-2xl border p-4 md:p-5 ${tones[tone]}`}>
       {title && (
         <h4 className="font-bold mb-1.5 flex items-center gap-2">
-          {icon && <span className="text-lg">{icon}</span>}
+          {Icon && <Icon aria-hidden="true" className="w-5 h-5 shrink-0" />}
           {title}
         </h4>
       )}
@@ -299,7 +305,13 @@ export const CopyButton = ({ value, label, title, className = "", compact = fals
         compact ? "px-2 py-1 text-[11px]" : "px-2.5 py-1.5 text-xs"
       } ${tones[state]} ${className}`}
     >
-      <span aria-hidden="true">{state === "ok" ? "✓" : state === "error" ? "✕" : "📋"}</span>
+      <span aria-hidden="true">{state === "ok" ? (
+          <LuCheck className="w-3.5 h-3.5" />
+        ) : state === "error" ? (
+          <LuX className="w-3.5 h-3.5" />
+        ) : (
+          <LuCopy className="w-3.5 h-3.5" />
+        )}</span>
       {texto && <span>{texto}</span>}
       <span className="sr-only" role="status" aria-live="polite">
         {state === "ok" ? "Copiado al portapapeles" : state === "error" ? "No se pudo copiar" : ""}
@@ -326,7 +338,7 @@ export const CopyableValue = ({ value, secret = false, empty = "(no guardada)" }
           title={visible ? "Ocultar" : "Mostrar"}
           className="px-1.5 py-1 rounded-lg text-xs opacity-70 hover:opacity-100 hover:bg-sky-500/15 transition-all"
         >
-          {visible ? "🙈" : "👁️"}
+          {visible ? <LuEyeOff className="w-4 h-4" /> : <LuEye className="w-4 h-4" />}
         </button>
       )}
       <CopyButton value={value} compact title="Copiar al portapapeles" />

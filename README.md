@@ -110,7 +110,11 @@ equivocada da error de sintaxis al importar.
 
 ## Desarrollo
 
-Proyecto **React 19 + Vite 7 + Tailwind CSS 4**.
+Proyecto **React 19 + Vite 7 + Tailwind CSS 4**. Animaciones con **GSAP** en la
+portada (solo el núcleo: sin ScrollTrigger ni MotionPath, bucles pausados fuera
+de pantalla y sin animación con «reducir movimiento») y **framer-motion** en el
+resto. Iconos de **react-icons**: Lucide (`react-icons/lu`) para la interfaz y
+`fa6` para los logos de las plataformas; la interfaz no usa emojis.
 
 ```bash
 npm install      # instalar dependencias
@@ -136,10 +140,16 @@ src/
 │   │   ├── StepScripts.jsx     # paso 3: .rsc (servidor, añadir, diagnóstico, revocar)
 │   │   ├── StepProfiles.jsx    # paso 4: perfiles .ovpn
 │   │   └── WizardLayout.jsx    # barra lateral, resumen y navegación
+│   ├── Hero.jsx                # portada: titular, llamadas a la acción y dos caminos
+│   ├── hero/
+│   │   └── NetworkScene.jsx    # escena animada (GSAP): router, túneles, terminal
+│   ├── Features.jsx            # características por grupos
+│   ├── Downloads.jsx           # OpenVPN Connect: sistema detectado y pasos
+│   ├── Footer.jsx              # pie: llamada a la acción, enlaces y contacto por correo
 │   ├── UserManager.jsx         # alta, edición y revocación de usuarios
 │   ├── ClientForm.jsx          # .ovpn de todos los usuarios (por lotes)
 │   ├── SiteToSiteForm.jsx      # otro MikroTik como cliente (dentro del paso 3)
-│   ├── Manual.jsx              # manual de usuario
+│   ├── Manual.jsx              # manual: índice fijo, buscador y solución de problemas
 │   └── ui/
 │       ├── FormBits.jsx        # campos, toggles, visor de scripts
 │       └── StepLayout.jsx      # diseño por pasos (asistente y añadir clientes)
@@ -154,6 +164,7 @@ src/
     ├── certMatcher.js          # reparte los certificados subidos entre los usuarios
     ├── certInfo.js             # lee un .crt (CN, emisor, caducidad) o un .ovpn
     ├── handoff.js              # credenciales.csv y LEEME.txt del paquete
+    ├── contact.js              # correo de contacto (menú y pie)
     └── zip.js                  # empaquetado ZIP sin dependencias
 tests/
 ├── generator.test.js           # generador de scripts y .ovpn

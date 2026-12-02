@@ -13,6 +13,7 @@ import WizardLayout from "./WizardLayout";
 import { STEPS } from "./steps";
 import WanPicker from "./WanPicker";
 import { Field, TextInput, SelectField, Toggle, Callout } from "../ui/FormBits";
+import { LuDices, LuOctagonX, LuTriangleAlert } from "react-icons/lu";
 
 const VERSIONS = [
   {
@@ -215,9 +216,9 @@ const StepServer = () => {
                 type="button"
                 onClick={sortearPuerto}
                 title="Sortear un puerto libre (10000-49151), evitando los de gestion del router"
-                className="shrink-0 px-3 rounded-xl text-sm font-semibold bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-sky-500/20 transition-colors"
+                className="shrink-0 inline-flex items-center px-3 rounded-xl text-sm font-semibold bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-sky-500/20 transition-colors"
               >
-                🎲
+                <LuDices className="w-5 h-5" />
               </button>
             </div>
           </Field>
@@ -299,9 +300,9 @@ const StepServer = () => {
                 type="button"
                 onClick={sortearRed}
                 title="Sortear una red privada /24 sin conflictos"
-                className="shrink-0 px-3 rounded-xl text-sm font-semibold bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-sky-500/20 transition-colors"
+                className="shrink-0 inline-flex items-center px-3 rounded-xl text-sm font-semibold bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-sky-500/20 transition-colors"
               >
-                🎲
+                <LuDices className="w-5 h-5" />
               </button>
             </div>
           </Field>
@@ -451,7 +452,7 @@ const StepServer = () => {
       </details>
 
       {warnings.length > 0 && (
-        <Callout tone="amber" icon="⚠️" title="Ten en cuenta">
+        <Callout tone="amber" icon={LuTriangleAlert} title="Ten en cuenta">
           <ul className="list-disc list-inside space-y-1">
             {warnings.map((w) => (
               <li key={w}>{w}</li>
@@ -461,7 +462,7 @@ const StepServer = () => {
       )}
 
       {!serverOk && touched && (
-        <Callout tone="rose" icon="⛔" title="Faltan datos">
+        <Callout tone="rose" icon={LuOctagonX} title="Faltan datos">
           <ul className="list-disc list-inside space-y-1">
             {Object.values(serverErrors).map((e) => (
               <li key={e}>{e}</li>

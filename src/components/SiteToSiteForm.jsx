@@ -15,6 +15,7 @@ import {
 import { useSession } from "../context/SessionContext";
 import { namesForSession } from "../hooks/useVpnConfig";
 import { Field, TextInput, SelectField, Toggle, ScriptBox, Callout } from "./ui/FormBits";
+import { LuInfo, LuLink, LuUserPlus } from "react-icons/lu";
 
 const SiteToSiteForm = () => {
   const { session, users, selectedUser, selectUser } = useSession();
@@ -77,7 +78,9 @@ const SiteToSiteForm = () => {
         animate={{ opacity: 1, y: 0 }}
         className="glass glass-topline rounded-3xl p-8 md:p-10 text-center"
       >
-        <div className="text-5xl mb-4">🔗</div>
+        <div className="mx-auto mb-4 grid place-items-center w-16 h-16 rounded-2xl bg-violet-500/15 text-violet-600 dark:text-violet-300">
+          <LuLink className="w-8 h-8" />
+        </div>
         <h2 className="text-2xl font-bold text-slate-800 dark:text-white mb-2">
           Necesitas un usuario para el enlace
         </h2>
@@ -89,7 +92,8 @@ const SiteToSiteForm = () => {
           to="/asistente/usuarios"
           className="inline-block bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:from-violet-600 hover:to-fuchsia-600 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-lg shadow-fuchsia-500/30 transition-all"
         >
-          👥 Ir a crear el usuario
+          <LuUserPlus className="inline w-4 h-4 mr-1.5 -mt-0.5" />
+          Ir a crear el usuario
         </Link>
       </motion.div>
     );
@@ -101,7 +105,8 @@ const SiteToSiteForm = () => {
         <div className="bg-gradient-to-r from-violet-600 to-fuchsia-500 p-6 relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-white/15 to-transparent -skew-x-12" />
           <h2 className="text-2xl font-bold text-white text-center relative z-10">
-            🔗 Otro MikroTik como cliente (site-to-site)
+            <LuLink className="inline w-6 h-6 mr-2 -mt-1" />
+            Otro MikroTik como cliente (site-to-site)
           </h2>
           <p className="text-center text-violet-100 text-sm mt-1 relative z-10">
             Enlaza dos sucursales usando un usuario de este mismo servidor
@@ -109,7 +114,7 @@ const SiteToSiteForm = () => {
         </div>
 
         <div className="p-6 space-y-6">
-          <Callout tone="blue" icon="ℹ️" title="Como funciona">
+          <Callout tone="blue" icon={LuInfo} title="Como funciona">
             El router remoto usa <strong>un usuario más</strong> del servidor: mismos certificados,
             mismo puerto. Crea un usuario dedicado (ej. <code>sucursal-norte</code>) en el paso
             Servidor y selecciona aquí.
@@ -185,7 +190,8 @@ const SiteToSiteForm = () => {
             onClick={() => setShow(true)}
             className="w-full bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:from-violet-600 hover:to-fuchsia-600 text-white py-3.5 px-6 rounded-xl font-bold shadow-lg shadow-fuchsia-500/30 transition-all"
           >
-            🔗 Generar script del router cliente
+            <LuLink className="inline w-5 h-5 mr-2 -mt-0.5" />
+            Generar script del router cliente
           </button>
         </div>
       </div>

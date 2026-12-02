@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
+import { LuMail } from "react-icons/lu";
+import { CONTACT_MAILTO, CONTACT_EMAIL } from "../utils/contact";
 
 const LINKS = [
   { to: "/", label: "Inicio" },
@@ -70,12 +72,12 @@ const Nav = () => {
               <ThemeToggle />
             </div>
             <a
-              href="https://wa.link/l9kksa"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-1 inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-md shadow-emerald-500/30 transition-all duration-300 hover:-translate-y-0.5"
+              href={CONTACT_MAILTO}
+              title={`Escribir a ${CONTACT_EMAIL}`}
+              className="ml-1 inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 px-4 py-2 rounded-lg text-sm font-semibold shadow-md shadow-slate-900/20 transition-all duration-300 hover:-translate-y-0.5"
             >
-              💬 Contacto
+              <LuMail className="w-4 h-4" />
+              Contacto
             </a>
           </div>
 
@@ -118,13 +120,12 @@ const Nav = () => {
                 </Link>
               ))}
               <a
-                href="https://wa.link/l9kksa"
-                target="_blank"
-                rel="noopener noreferrer"
+                href={CONTACT_MAILTO}
                 onClick={closeMobileMenu}
-                className="block text-center bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-3 rounded-xl font-semibold transition-colors"
+                className="block text-center bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 px-4 py-3 rounded-xl font-semibold transition-colors"
               >
-                💬 Contacto
+                <LuMail className="inline w-4 h-4 mr-1.5 -mt-0.5" />
+                Contacto · {CONTACT_EMAIL}
               </a>
             </div>
           </div>

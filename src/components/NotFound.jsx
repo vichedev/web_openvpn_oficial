@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { LuCompass } from "react-icons/lu";
 
 const NotFound = () => (
   <div className="page-bg pt-32 pb-24">
@@ -8,7 +9,9 @@ const NotFound = () => (
       <span className="aurora-blob b2" />
     </div>
     <div className="container mx-auto px-4 relative z-10 text-center max-w-xl">
-      <div className="text-7xl mb-4">🧭</div>
+      <div className="mx-auto mb-5 grid place-items-center w-20 h-20 rounded-3xl bg-sky-500/10 text-sky-600 dark:text-sky-300">
+        <LuCompass className="w-10 h-10" />
+      </div>
       <h1 className="text-4xl md:text-5xl font-extrabold text-slate-800 dark:text-white mb-3">
         Esta página no existe
       </h1>

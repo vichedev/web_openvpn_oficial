@@ -30,6 +30,7 @@ import StepLayout, { SummaryCard } from "../ui/StepLayout";
 import UserManager from "../UserManager";
 import ClientForm from "../ClientForm";
 import { Field, TextInput, SelectField, Callout, ScriptBox } from "../ui/FormBits";
+import { LuBan, LuCircleCheck, LuCompass, LuInfo, LuOctagonX, LuShieldCheck, LuTriangleAlert } from "react-icons/lu";
 
 const VERSIONS = [
   { id: "v6", label: "RouterOS 6" },
@@ -119,7 +120,8 @@ const WhereToFind = () => {
           className="absolute left-0 top-8 z-30 w-[min(34rem,calc(100vw-4rem))] rounded-xl border border-sky-300/60 dark:border-sky-500/30 bg-white dark:bg-slate-900 shadow-xl p-4 text-left text-sm text-slate-700 dark:text-slate-200"
         >
           <p className="font-bold text-sky-700 dark:text-sky-300 mb-2">
-            🧭 ¿Dónde encuentro estos datos en el router?
+            <LuCompass className="inline w-4 h-4 mr-1.5 -mt-0.5" />
+            ¿Dónde encuentro estos datos en el router?
           </p>
           <ul className="space-y-1.5">
             {WHERE.map(([what, where, cmd]) => (
@@ -469,7 +471,7 @@ const AddClients = () => {
           </div>
 
           {warnings.length > 0 && (
-            <Callout tone="amber" icon="⚠️" title="Ten en cuenta">
+            <Callout tone="amber" icon={LuTriangleAlert} title="Ten en cuenta">
               <ul className="list-disc list-inside space-y-1">
                 {warnings.map((w) => (
                   <li key={w}>{w}</li>
@@ -478,7 +480,7 @@ const AddClients = () => {
             </Callout>
           )}
           {!serverOk && touched && (
-            <Callout tone="rose" icon="⛔" title="Faltan datos">
+            <Callout tone="rose" icon={LuOctagonX} title="Faltan datos">
               <ul className="list-disc list-inside space-y-1">
                 {Object.values(serverErrors).map((e) => (
                   <li key={e}>{e}</li>
@@ -580,7 +582,7 @@ const AddClients = () => {
           )}
 
           {users.length > 0 && !usersOk && userErrors.users && (
-            <Callout tone="amber" icon="⚠️" title="Antes de continuar">
+            <Callout tone="amber" icon={LuTriangleAlert} title="Antes de continuar">
               {userErrors.users}
             </Callout>
           )}
@@ -594,14 +596,14 @@ const AddClients = () => {
           description="Súbelo a Files e impórtalo. Comprueba la CA antes de crear nada."
         >
           {!serverOk || !usersOk ? (
-            <Callout tone="blue" icon="ℹ️" title="Completa los pasos anteriores">
+            <Callout tone="blue" icon={LuInfo} title="Completa los pasos anteriores">
               {!serverOk
                 ? "Faltan datos del servidor (paso 1)."
                 : userErrors.users || "Añade al menos un usuario nuevo (paso 2)."}
             </Callout>
           ) : pendingUsers.length > 0 ? (
             <>
-              <Callout tone="blue" icon="🛡️" title="Qué hace este script">
+              <Callout tone="blue" icon={LuShieldCheck} title="Qué hace este script">
                 <ul className="list-disc list-inside space-y-1">
                   <li>
                     <strong>Misma unidad de firma:</strong> firma a los nuevos con la CA{" "}
@@ -651,7 +653,7 @@ const AddClients = () => {
               </p>
             </>
           ) : (
-            <Callout tone="emerald" icon="✅" title="Script generado para todos">
+            <Callout tone="emerald" icon={LuCircleCheck} title="Script generado para todos">
               Ya copiaste o descargaste el script con todos los usuarios de la lista. Si añades
               otro en el paso 2, aparecerá aquí.
             </Callout>
@@ -659,7 +661,7 @@ const AddClients = () => {
 
           {revokeTarget && (
             <div className="space-y-3">
-              <Callout tone="rose" icon="🚫" title={`Revocar a ${revokeTarget}`}>
+              <Callout tone="rose" icon={LuBan} title={`Revocar a ${revokeTarget}`}>
                 Borra su <code>/ppp secret</code>, cierra su sesión y elimina su certificado. El
                 resto de usuarios sigue funcionando.{" "}
                 <button

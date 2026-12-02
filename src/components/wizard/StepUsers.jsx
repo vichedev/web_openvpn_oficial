@@ -9,6 +9,7 @@ import WizardLayout from "./WizardLayout";
 import { STEPS } from "./steps";
 import UserManager from "../UserManager";
 import { Callout } from "../ui/FormBits";
+import { LuTriangleAlert } from "react-icons/lu";
 
 const StepUsers = () => {
   const { users, names, addUser, updateUser, removeUser, usersOk, userErrors, pendingUsers } =
@@ -73,7 +74,7 @@ const StepUsers = () => {
       )}
 
       {!usersOk && userErrors.users && (
-        <Callout tone="amber" icon="⚠️" title="Antes de continuar">
+        <Callout tone="amber" icon={LuTriangleAlert} title="Antes de continuar">
           {userErrors.users}
         </Callout>
       )}

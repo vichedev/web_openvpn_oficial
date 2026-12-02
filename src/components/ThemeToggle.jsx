@@ -1,5 +1,6 @@
 import React from "react";
 import { useTheme } from "../context/ThemeContext";
+import { LuMoon, LuSun } from "react-icons/lu";
 
 const ThemeToggle = () => {
   const { isDarkMode, toggleTheme } = useTheme();
@@ -19,7 +20,11 @@ const ThemeToggle = () => {
           isDarkMode ? "translate-x-7" : "translate-x-0"
         }`}
       >
-        {isDarkMode ? "🌙" : "☀️"}
+        {isDarkMode ? (
+          <LuMoon className="w-3.5 h-3.5 text-indigo-600" />
+        ) : (
+          <LuSun className="w-3.5 h-3.5 text-amber-500" />
+        )}
       </span>
     </button>
   );

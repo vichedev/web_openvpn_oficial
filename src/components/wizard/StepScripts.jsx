@@ -19,6 +19,7 @@ import WizardLayout from "./WizardLayout";
 import { STEPS } from "./steps";
 import SiteToSiteForm from "../SiteToSiteForm";
 import { ScriptBox, Callout } from "../ui/FormBits";
+import { LuBan, LuCircleCheck, LuFolderOpen, LuInfo } from "react-icons/lu";
 
 const StepScripts = () => {
   const {
@@ -150,7 +151,7 @@ const StepScripts = () => {
             onUse={markApplied}
           />
         ) : (
-          <Callout tone="blue" icon="✅" title="No hay usuarios pendientes">
+          <Callout tone="blue" icon={LuCircleCheck} title="No hay usuarios pendientes">
             Todos los usuarios de la lista ya se incluyeron en un script. Si anades uno nuevo en el
             paso anterior, aparecera aquí.
           </Callout>
@@ -188,7 +189,7 @@ const StepScripts = () => {
 
           {revokeTarget ? (
             <>
-              <Callout tone="rose" icon="🚫" title="Esto corta el acceso en el router">
+              <Callout tone="rose" icon={LuBan} title="Esto corta el acceso en el router">
                 Borra su <code>/ppp secret</code>, cierra su sesión activa y elimina su
                 certificado. El <code>.ovpn</code> que ya tenga esa persona dejará de autenticar.
               </Callout>
@@ -202,7 +203,7 @@ const StepScripts = () => {
               />
             </>
           ) : (
-            <Callout tone="blue" icon="ℹ️" title="Elige a quien revocar">
+            <Callout tone="blue" icon={LuInfo} title="Elige a quien revocar">
               Selecciona un usuario para generar el script que le corta el acceso.
             </Callout>
           )}
@@ -211,7 +212,7 @@ const StepScripts = () => {
 
       {/* Instrucciones de aplicación */}
       {(activeTab === "full" || activeTab === "add") && (
-        <Callout tone="amber" icon="📁" title="Como aplicarlo">
+        <Callout tone="amber" icon={LuFolderOpen} title="Como aplicarlo">
           <ol className="space-y-2 list-decimal list-inside">
             <li>Descarga el <code>.rsc</code> y súbelo a <strong>Files</strong> en WinBox/WebFig.</li>
             <li>

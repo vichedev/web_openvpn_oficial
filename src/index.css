@@ -301,6 +301,47 @@ body {
     animation: floaty 7s ease-in-out infinite;
 }
 
+/* Rejilla tecnica del hero: se desvanece hacia los bordes con una mascara. */
+.hero-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(to right, rgba(14, 165, 233, 0.09) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(14, 165, 233, 0.09) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(ellipse 75% 65% at 55% 45%, #000 25%, transparent 75%);
+    mask-image: radial-gradient(ellipse 75% 65% at 55% 45%, #000 25%, transparent 75%);
+}
+
+.dark .hero-grid {
+    background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.07) 1px, transparent 1px);
+}
+
+/* Rejilla del pie: la misma de la portada, sobre fondo siempre oscuro. */
+.footer-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 20%, transparent 70%);
+    mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 20%, transparent 70%);
+}
+
+/* Con "reducir movimiento" en el sistema, fuera las animaciones CSS en bucle. */
+@media (prefers-reduced-motion: reduce) {
+    .aurora-blob,
+    .floating-img,
+    .animate-ping {
+        animation: none;
+    }
+}
+
 /* ===================================================================== */
 /*  SCROLLBAR — tonos cian/azul acordes a la marca                        */
 /* ===================================================================== */

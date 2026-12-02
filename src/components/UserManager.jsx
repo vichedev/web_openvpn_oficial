@@ -11,6 +11,7 @@ import { sanitizeName, isCleanName } from "../utils/rosSafe";
 import { checkPassword, generatePassword } from "../utils/password";
 import { certNameFor } from "../utils/mikrotikGenerator";
 import { Field, TextInput, PasswordField, Callout, CopyableValue } from "./ui/FormBits";
+import { LuBan, LuCheck, LuCircleAlert, LuPencil, LuPlus, LuTrash2, LuUser, LuUsers, LuZap } from "react-icons/lu";
 
 const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
   const [draft, setDraft] = useState({ name: "", password: "" });
@@ -39,7 +40,8 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
     <div className="glass glass-topline rounded-3xl p-6 md:p-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
         <h2 className="text-2xl font-bold text-slate-800 dark:text-white flex items-center gap-2">
-          👥 Usuarios de este servidor
+          <LuUsers className="w-6 h-6 text-sky-500" />
+          Usuarios de este servidor
           <span className="text-sm font-bold px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300">
             {users.length}
           </span>
@@ -82,7 +84,10 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
         </div>
 
         {error && (
-          <p className="mt-3 text-sm font-semibold text-rose-600 dark:text-rose-400">⚠ {error}</p>
+          <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-rose-600 dark:text-rose-400">
+            <LuCircleAlert className="w-4 h-4 shrink-0" />
+            {error}
+          </p>
         )}
 
         <div className="mt-4 flex flex-wrap gap-3">
@@ -90,7 +95,8 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
             type="submit"
             className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg shadow-emerald-500/30 transition-all"
           >
-            ➕ Añadir usuario
+            <LuPlus className="inline w-4 h-4 mr-1 -mt-0.5" />
+            Añadir usuario
           </button>
           <button
             type="button"
@@ -102,14 +108,15 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
             }
             className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 hover:bg-sky-500/20 transition-colors"
           >
-            ⚡ Rellenar automaticamente
+            <LuZap className="inline w-4 h-4 mr-1 -mt-0.5" />
+            Rellenar automaticamente
           </button>
         </div>
       </form>
 
       {/* --- Lista de usuarios --- */}
       {users.length === 0 ? (
-        <Callout tone="amber" icon="👤" title="Aun no hay usuarios">
+        <Callout tone="amber" icon={LuUser} title="Aun no hay usuarios">
           Añade al menos uno para que el script cree sus certificados. Puedes añadir más en
           cualquier momento sin tocar el servidor ni a los usuarios ya creados.
         </Callout>
@@ -136,7 +143,8 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
                         </span>
                         {u.deployed ? (
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                            ✓ script generado
+                            <LuCheck className="inline w-3 h-3 mr-0.5 -mt-0.5" strokeWidth={3} />
+                            script generado
                           </span>
                         ) : (
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">
@@ -145,7 +153,8 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
                         )}
                         {check.error && (
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300">
-                            ⚠ contraseña no valida
+                            <LuCircleAlert className="inline w-3 h-3 mr-0.5 -mt-0.5" />
+                            contraseña no valida
                           </span>
                         )}
                       </div>
@@ -177,7 +186,14 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
                         onClick={() => setEditingId(editingId === u.id ? null : u.id)}
                         className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-sky-500/15 transition-colors"
                       >
-                        {editingId === u.id ? "Cerrar" : "✏️ Clave"}
+                        {editingId === u.id ? (
+                          "Cerrar"
+                        ) : (
+                          <>
+                            <LuPencil className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />
+                            Clave
+                          </>
+                        )}
                       </button>
                       {u.deployed && (
                         <button
@@ -186,7 +202,8 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
                           title="Generar el script que corta el acceso de este usuario en el router"
                           className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 transition-colors"
                         >
-                          🚫 Revocar
+                          <LuBan className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />
+                          Revocar
                         </button>
                       )}
                       <button
@@ -195,7 +212,8 @@ const UserManager = ({ users, names, onAdd, onUpdate, onRemove, onRevoke }) => {
                         title="Quitar de esta lista (no toca el router)"
                         className="text-xs font-semibold px-2.5 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 transition-colors"
                       >
-                        🗑️ Quitar
+                        <LuTrash2 className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />
+                        Quitar
                       </button>
                     </div>
                   </div>

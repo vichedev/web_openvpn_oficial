@@ -33,6 +33,7 @@ import {
   CopyButton,
   CopyableValue,
 } from "./ui/FormBits";
+import { LuCheck, LuCircleCheck, LuFolderOpen, LuKeyRound, LuLock, LuTriangleAlert, LuUpload, LuUsers } from "react-icons/lu";
 
 const CIPHERS_V7 = [
   { value: "AES-256-CBC", label: "AES-256-CBC (recomendado)" },
@@ -78,7 +79,7 @@ const Step = ({ n, title, description, done, children }) => (
         }`}
         aria-hidden="true"
       >
-        {done ? "✓" : n}
+        {done ? <LuCheck className="w-4 h-4" strokeWidth={3} /> : n}
       </span>
       <div className="min-w-0">
         <h2 className="text-lg font-bold text-slate-800 dark:text-white leading-tight">{title}</h2>
@@ -247,8 +248,8 @@ const ClientForm = () => {
   if (users.length === 0) {
     return (
       <div className="glass glass-topline rounded-2xl p-10 text-center">
-        <div className="mx-auto mb-4 grid place-items-center w-14 h-14 rounded-2xl bg-sky-500/10 text-3xl">
-          👥
+        <div className="mx-auto mb-4 grid place-items-center w-14 h-14 rounded-2xl bg-sky-500/10 text-sky-600 dark:text-sky-300">
+          <LuUsers className="w-7 h-7" />
         </div>
         <h2 className="text-xl font-bold text-slate-800 dark:text-white mb-2">
           Todavia no hay usuarios
@@ -301,7 +302,9 @@ const ClientForm = () => {
               : "border-slate-300 dark:border-white/20 hover:border-sky-400 hover:bg-sky-500/5"
           }`}
         >
-          <div className="text-3xl mb-2">{dragging ? "📂" : "🗂️"}</div>
+          <div className="mb-2 flex justify-center text-sky-500 dark:text-sky-400">
+            {dragging ? <LuFolderOpen className="w-9 h-9" /> : <LuUpload className="w-9 h-9" />}
+          </div>
           <p className="font-semibold text-slate-700 dark:text-slate-200">
             Arrastra los archivos o haz clic para elegirlos
           </p>
@@ -326,7 +329,15 @@ const ClientForm = () => {
                 : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
             }`}
           >
-            {caFile ? `✓ CA · ${caFile.name}` : `Falta la CA (${names.ca}.crt)`}
+            {caFile ? (
+              <>
+                <LuCircleCheck className="w-4 h-4" /> CA · {caFile.name}
+              </>
+            ) : (
+              <>
+                <LuTriangleAlert className="w-4 h-4" /> Falta la CA ({names.ca}.crt)
+              </>
+            )}
           </span>
           <span className="text-sm text-slate-500 dark:text-slate-400">
             {readyUsers.length} de {users.length} usuarios listos
@@ -344,7 +355,7 @@ const ClientForm = () => {
 
         {assignment.warnings.length > 0 && (
           <div className="mt-4">
-            <Callout tone="amber" icon="⚠️" title="Avisos del reparto">
+            <Callout tone="amber" icon={LuTriangleAlert} title="Avisos del reparto">
               <ul className="list-disc list-inside space-y-1">
                 {assignment.warnings.map((w) => (
                   <li key={w}>{w}</li>
@@ -392,9 +403,21 @@ const ClientForm = () => {
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 break-all">
-                      {entry.cert ? `✓ ${entry.cert.name}` : `esperando ${expected.cert}`}
+                      {entry.cert ? (
+                        <>
+                          <LuCheck className="inline w-3 h-3 -mt-0.5 text-emerald-500" /> {entry.cert.name}
+                        </>
+                      ) : (
+                        `esperando ${expected.cert}`
+                      )}
                       {" · "}
-                      {entry.key ? `✓ ${entry.key.name}` : `esperando ${expected.key}`}
+                      {entry.key ? (
+                        <>
+                          <LuCheck className="inline w-3 h-3 -mt-0.5 text-emerald-500" /> {entry.key.name}
+                        </>
+                      ) : (
+                        `esperando ${expected.key}`
+                      )}
                     </p>
 
                     {(!entry.user.password || pwOpen[entry.user.id]) && (
@@ -617,13 +640,13 @@ const ClientForm = () => {
             </div>
 
             <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <Callout tone="blue" icon="🔑" title="Sobre la Private Key Password">
+              <Callout tone="blue" icon={LuKeyRound} title="Sobre la Private Key Password">
                 Es la contraseña de <strong>cada usuario</strong>, no una clave comun: MikroTik
                 exporta la llave privada de cada persona cifrada con la suya. La de un usuario no
                 abre la llave de otro. Lo único compartido es el certificado de la CA (
                 <code>{names.ca}.crt</code>), que ya va dentro de cada <code>.ovpn</code>.
               </Callout>
-              <Callout tone="amber" icon="🔒" title="Cuidado con el ZIP">
+              <Callout tone="amber" icon={LuLock} title="Cuidado con el ZIP">
                 Si incluyes <code>credenciales.csv</code>, el paquete lleva las contraseñas en
                 texto plano. Guárdalo tu y reparte a cada persona únicamente su archivo{" "}
                 <code>.ovpn</code>.

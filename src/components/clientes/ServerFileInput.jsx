@@ -12,6 +12,7 @@ import React, { useState } from "react";
 import { readServerFile } from "../../utils/certInfo";
 import { sanitizeObjectName } from "../../utils/mikrotikGenerator";
 import { TextInput } from "../ui/FormBits";
+import { LuCircleCheck, LuFileText } from "react-icons/lu";
 
 const ServerFileInput = ({ session, update, invalid }) => {
   const [dragging, setDragging] = useState(false);
@@ -105,7 +106,7 @@ const ServerFileInput = ({ session, update, invalid }) => {
           <strong>Suelta el archivo aquí</strong>
         ) : (
           <>
-            <span aria-hidden="true" className="mr-1">📄</span>
+            <LuFileText aria-hidden="true" className="inline w-4 h-4 mr-1.5 -mt-0.5" />
             Arrastra aquí el <strong>.crt de la CA</strong> (de Files) o un <strong>.ovpn</strong> que ya
             conecta para leer su configuración
           </>
@@ -115,7 +116,8 @@ const ServerFileInput = ({ session, update, invalid }) => {
       {session.existingCaPem && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-            ✓ CA cargada{session.existingCaNotAfter ? ` · caduca ${session.existingCaNotAfter}` : ""}
+            <LuCircleCheck className="w-3.5 h-3.5" />
+            CA cargada{session.existingCaNotAfter ? ` · caduca ${session.existingCaNotAfter}` : ""}
           </span>
           {(session.ovpnCipher || session.ovpnAuth) && (
             <span className="text-slate-500 dark:text-slate-400">

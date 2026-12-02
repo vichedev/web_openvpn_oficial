@@ -26,11 +26,9 @@ export const ThemeProvider = ({ children }) => {
       document.documentElement.classList.remove("dark");
     }
 
-    console.log("🔧 Tema actualizado:", isDarkMode ? "🌙 Oscuro" : "☀️ Claro");
   }, [isDarkMode]);
 
   const toggleTheme = () => {
-    console.log("🔄 Cambiando tema...");
     setIsDarkMode((prev) => !prev);
   };
 

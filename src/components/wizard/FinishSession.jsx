@@ -10,6 +10,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useVpnConfig } from "../../hooks/useVpnConfig";
 import { confirmarCierre } from "./confirmarCierre";
+import { LuRotateCcw } from "react-icons/lu";
 
 /**
  * Botón para terminar la sesión desde cualquier paso.
@@ -31,9 +32,9 @@ export const FinishSessionLink = ({ className = "", to }) => {
     >
       <span
         aria-hidden="true"
-        className="text-base transition-transform duration-300 group-hover:-rotate-180"
+        className="inline-flex transition-transform duration-300 group-hover:-rotate-180"
       >
-        ↺
+        <LuRotateCcw className="w-4 h-4" />
       </span>
       Terminar sesión
     </button>

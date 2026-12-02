@@ -13,6 +13,7 @@
 import React, { useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { LuArrowLeft, LuArrowRight, LuCheck } from "react-icons/lu";
 
 const StepIcon = ({ n, done, active }) => (
   <span
@@ -25,7 +26,7 @@ const StepIcon = ({ n, done, active }) => (
           : "bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400"
     }`}
   >
-    {done ? "✓" : n}
+    {done ? <LuCheck className="w-4 h-4" strokeWidth={3} /> : n}
   </span>
 );
 
@@ -185,9 +186,10 @@ const StepLayout = ({
                   <button
                     type="button"
                     onClick={() => navigate(`${basePath}/${prev.id}`)}
-                    className="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-500/10 transition-colors"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-500/10 transition-colors"
                   >
-                    ← {prev.label}
+                    <LuArrowLeft className="w-4 h-4" />
+                    {prev.label}
                   </button>
                 ) : (
                   <span />
@@ -198,10 +200,11 @@ const StepLayout = ({
                     type="button"
                     onClick={() => navigate(`${basePath}/${next.id}`)}
                     disabled={nextDisabled}
-                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 shadow-lg shadow-cyan-500/25 transition-all enabled:hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 shadow-lg shadow-cyan-500/25 transition-all enabled:hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed"
                     title={nextDisabled ? "Completa este paso para continuar" : undefined}
                   >
-                    {next.label} →
+                    {next.label}
+                    <LuArrowRight className="w-4 h-4" />
                   </button>
                 )}
               </div>
