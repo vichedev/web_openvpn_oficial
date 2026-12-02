@@ -18,14 +18,14 @@ import { confirmarCierre } from "./confirmarCierre";
  * solo al pasar por encima: es una acción destructiva y no debe competir con
  * el botón principal de avanzar.
  */
-export const FinishSessionLink = ({ className = "" }) => {
+export const FinishSessionLink = ({ className = "", to }) => {
   const { users, endSession } = useVpnConfig();
   const navigate = useNavigate();
 
   return (
     <button
       type="button"
-      onClick={() => confirmarCierre({ users, endSession, navigate })}
+      onClick={() => confirmarCierre({ users, endSession, navigate, ...(to ? { to } : {}) })}
       title="Borra la configuración actual y empieza otra desde cero"
       className={`group w-full inline-flex items-center justify-center gap-2 rounded-xl border-2 border-rose-400/60 bg-rose-500/10 px-4 py-2.5 text-sm font-bold text-rose-600 dark:text-rose-300 shadow-sm transition-all duration-200 hover:border-rose-500 hover:bg-rose-500 hover:text-white hover:shadow-lg hover:shadow-rose-500/30 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 ${className}`}
     >

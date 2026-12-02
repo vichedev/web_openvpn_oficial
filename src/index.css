@@ -6,9 +6,11 @@
 /* ===================================================================== */
 /*  BASE                                                                  */
 /* ===================================================================== */
+/* clip y no hidden: hidden convierte a body en contenedor de scroll y rompe
+   position: sticky (el menu lateral de los pasos dejaria de quedarse fijo). */
 html,
 body {
-    overflow-x: hidden;
+    overflow-x: clip;
     max-width: 100%;
 }
 

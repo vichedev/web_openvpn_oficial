@@ -441,57 +441,76 @@ const ClientForm = () => {
       <Step
         n={3}
         title="Ajusta y descarga"
-        description="Estas opciones se aplican a todos los perfiles por igual."
+        description="Los valores por defecto sirven: genera los perfiles directamente."
         done={generatedCount > 0}
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <SelectField
-            label="Autenticación (HMAC)"
-            value={auth}
-            onChange={(e) => setOpts((o) => ({ ...o, auth: e.target.value }))}
-            options={authValues.map((v) => ({ value: v, label: AUTH_LABELS[v] ?? v }))}
-            hint="Solo se ofrecen los algoritmos que el script habilita en tu version."
-          />
-          <SelectField
-            label="Cifrado de los datos"
-            value={cipher}
-            onChange={(e) => setOpts((o) => ({ ...o, cipher: e.target.value }))}
-            options={cipherOptions}
-            hint="CBC es lo fiable: RouterOS 7.17+ falla con AES-*-GCM."
-          />
-        </div>
+        {/* Opciones plegadas: el titulo resume lo elegido para no tener que abrirlo. */}
+        <details className="rounded-xl border border-slate-200 dark:border-white/10 px-4 py-3">
+          <summary className="cursor-pointer select-none text-sm font-bold text-slate-700 dark:text-slate-200">
+            Ajustes avanzados
+            <span className="block sm:inline sm:ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
+              {(AUTH_LABELS[auth] ?? auth).replace(" (recomendado)", "")} · {cipher} ·{" "}
+              {opts.embedCredentials ? "con usuario y contraseña" : "sin credenciales"} ·{" "}
+              {opts.redirectGateway ? "todo el tráfico por la VPN" : "solo las redes indicadas"}
+            </span>
+            {badRoutes.length > 0 && (
+              <span className="block sm:inline sm:ml-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                · hay redes no válidas
+              </span>
+            )}
+          </summary>
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+            Se aplican a todos los perfiles por igual.
+          </p>
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-5">
+            <SelectField
+              label="Autenticación (HMAC)"
+              value={auth}
+              onChange={(e) => setOpts((o) => ({ ...o, auth: e.target.value }))}
+              options={authValues.map((v) => ({ value: v, label: AUTH_LABELS[v] ?? v }))}
+              hint="Solo se ofrecen los algoritmos que el script habilita en tu version."
+            />
+            <SelectField
+              label="Cifrado de los datos"
+              value={cipher}
+              onChange={(e) => setOpts((o) => ({ ...o, cipher: e.target.value }))}
+              options={cipherOptions}
+              hint="CBC es lo fiable: RouterOS 7.17+ falla con AES-*-GCM."
+            />
+          </div>
 
-        <div className="mt-5 space-y-4">
-          <Toggle
-            checked={opts.embedCredentials}
-            onChange={(v) => setOpts((o) => ({ ...o, embedCredentials: v }))}
-            label="Incluir usuario y contraseña dentro de cada .ovpn"
-            hint="Comodo, pero quien abra el archivo las verá. Desactívalo si vas a repartirlos por correo o mensajeria."
-          />
-          <Toggle
-            checked={opts.redirectGateway}
-            onChange={(v) => setOpts((o) => ({ ...o, redirectGateway: v }))}
-            label="Enviar todo el tráfico por la VPN"
-            hint="Desactivado (tunel dividido): solo va por la VPN el tráfico hacia las redes que indiques."
-          />
-          {!opts.redirectGateway && (
-            <Field
-              label="Redes accesibles por la VPN"
-              hint="Separadas por coma. Ej: 192.168.88.0/24, 10.0.0.0/8"
-              error={badRoutes.length ? `Redes no validas: ${badRoutes.join(", ")}` : null}
-            >
-              <TextInput
-                type="text"
-                value={opts.routes}
-                onChange={(e) => setOpts((o) => ({ ...o, routes: e.target.value }))}
-                placeholder="192.168.88.0/24"
-                invalid={badRoutes.length > 0}
-              />
-            </Field>
-          )}
-        </div>
+          <div className="mt-5 space-y-4">
+            <Toggle
+              checked={opts.embedCredentials}
+              onChange={(v) => setOpts((o) => ({ ...o, embedCredentials: v }))}
+              label="Incluir usuario y contraseña dentro de cada .ovpn"
+              hint="Comodo, pero quien abra el archivo las verá. Desactívalo si vas a repartirlos por correo o mensajeria."
+            />
+            <Toggle
+              checked={opts.redirectGateway}
+              onChange={(v) => setOpts((o) => ({ ...o, redirectGateway: v }))}
+              label="Enviar todo el tráfico por la VPN"
+              hint="Desactivado (tunel dividido): solo va por la VPN el tráfico hacia las redes que indiques."
+            />
+            {!opts.redirectGateway && (
+              <Field
+                label="Redes accesibles por la VPN"
+                hint="Separadas por coma. Ej: 192.168.88.0/24, 10.0.0.0/8"
+                error={badRoutes.length ? `Redes no validas: ${badRoutes.join(", ")}` : null}
+              >
+                <TextInput
+                  type="text"
+                  value={opts.routes}
+                  onChange={(e) => setOpts((o) => ({ ...o, routes: e.target.value }))}
+                  placeholder="192.168.88.0/24"
+                  invalid={badRoutes.length > 0}
+                />
+              </Field>
+            )}
+          </div>
+        </details>
 
-        <div className="mt-6 pt-5 border-t border-slate-200/70 dark:border-white/10 flex flex-col sm:flex-row gap-3 items-center">
+        <div className="mt-5 flex flex-col sm:flex-row gap-3 items-center">
           <button
             type="button"
             onClick={generateAll}

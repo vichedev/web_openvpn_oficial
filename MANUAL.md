@@ -73,7 +73,7 @@ el panel de resumen muestra siempre la configuración actual.
    error claro **antes** de crear certificados o tocar el firewall.
 5. **Caducidad** de los certificados, con presets de 30 días a 10 años.
 
-En **Ajustes avanzados** (plegado) están el nombre de la VPN, el gateway, el
+En **Ajustes avanzados** (abierto, se puede plegar) están el nombre de la VPN, el gateway, el
 pool, el modo de NAT y el tamaño de clave. Los valores por defecto sirven.
 
 > **El gateway y el pool se calculan solos.** El pool arranca en la primera
@@ -169,13 +169,16 @@ Arrastra los archivos a tu computadora.
    automáticamente entre tus usuarios por el nombre del archivo, y puedes
    soltarlos en varias tandas.
 2. Cada fila indica si esa persona está lista o qué le falta.
-3. Ajusta las opciones (se aplican a todos los perfiles):
+3. Pulsa **Generar perfiles**. Los valores por defecto sirven; si quieres
+   cambiarlos, abre **Ajustes avanzados** (su título resume lo elegido). Se
+   aplican a todos los perfiles:
+   - **Autenticación (HMAC)** y **Cifrado** — si añades clientes a un servidor
+     existente y subiste un `.ovpn`, vienen ya con los de ese archivo.
    - **Incluir usuario y contraseña dentro del .ovpn** — cómodo, pero quien abra
      el archivo las verá. Desactivado, OpenVPN las pide al conectar y la VPN
      funciona exactamente igual.
    - **Enviar todo el tráfico por la VPN** — desactívalo para túnel dividido e
      indica qué redes deben ir por el túnel.
-4. Pulsa **Generar perfiles**.
 
 ### Descarga y entrega
 
@@ -249,7 +252,8 @@ crear la próxima vez que lo importes.
 
 Si el router ya tiene su servidor OpenVPN funcionando, no hace falta montarlo de
 nuevo. Esto **no está en el asistente**: tiene su propia sección, **Añadir
-clientes** (`/agregar-clientes`), en una sola página y con sus propios datos.
+clientes** (`/agregar-clientes`), en 4 pasos con el mismo diseño que el
+asistente (Servidor → Usuarios → Script → Perfiles) y con sus propios datos.
 Los usuarios nuevos quedan **igual que los que ya existen**: misma CA, mismo
 servidor y puerto, mismo perfil y misma red.
 
@@ -270,7 +274,7 @@ servidor y puerto, mismo perfil y misma red.
      |------|-------|
      | Puerto y protocolo | PPP → OVPN Servers (7.17+) o PPP → Interface → OVPN Server |
      | CA | System → Certificates: flags `K` y `A`. Su `.crt` suele estar en Files |
-     | Perfil de los usuarios | PPP → Secrets, columna Profile de uno que ya funciona |
+     | PPP - Profile | PPP → Secrets, columna Profile de uno que ya funciona |
      | Red e IP del router | PPP → Profiles → ese perfil: Local Address. Máscara: Netmask del servidor OVPN. La red también está en la regla srcnat del NAT |
      | Pool | IP → Pool: el rango del Remote Address del perfil |
      | IP ocupadas | PPP → Secrets (Remote Address) y PPP → Active Connections |

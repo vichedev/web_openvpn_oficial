@@ -36,7 +36,7 @@ usuario no toca la infraestructura ni afecta a los que ya están conectados.
 | | `.rsc` para usar **otro MikroTik como cliente** (site-to-site). |
 | **4. Perfiles** (`/asistente/perfiles`) | Los `.ovpn` de **todos** los usuarios de una vez: se sueltan los certificados juntos, se reparten solos y se descargan en un ZIP. |
 | **Manual** (`/manual`) | Manual de usuario completo dentro de la web. |
-| **Añadir clientes** (`/agregar-clientes`) | Sección aparte, en una sola página, para un servidor que **ya existe**: usuarios nuevos firmados con su CA, cada uno con una IP fija de su red. Ver [Servidor existente](#servidor-existente). |
+| **Añadir clientes** (`/agregar-clientes/…`) | Sección aparte para un servidor que **ya existe**, en 4 pasos con el mismo diseño que el asistente (Servidor → Usuarios → Script → Perfiles): usuarios nuevos firmados con su CA, con el perfil de los existentes. Ver [Servidor existente](#servidor-existente). |
 
 Las rutas antiguas `/certificados` y `/configuracion` redirigen a los pasos 1 y 4.
 
@@ -44,7 +44,10 @@ Las rutas antiguas `/certificados` y `/configuracion` redirigen a los pasos 1 y 
 
 Para un router que **ya tiene** su servidor OpenVPN, la sección **Añadir
 clientes** (`/agregar-clientes`, [AddClients.jsx](src/components/clientes/AddClients.jsx))
-no recrea nada. Va fuera del asistente y tiene **su propia sesión**
+no recrea nada. Usa el mismo diseño por pasos que el asistente
+([StepLayout.jsx](src/components/ui/StepLayout.jsx)), con sus rutas
+`/agregar-clientes/servidor`, `usuarios`, `script` y `perfiles`, pero va fuera
+del asistente y tiene **su propia sesión**
 (`SessionProvider` con `storageKey="ovpn-existing"` y `mode="existing"`), así
 que no se mezcla con una VPN que se esté creando en el asistente.
 
@@ -137,7 +140,9 @@ src/
 │   ├── ClientForm.jsx          # .ovpn de todos los usuarios (por lotes)
 │   ├── SiteToSiteForm.jsx      # otro MikroTik como cliente (dentro del paso 3)
 │   ├── Manual.jsx              # manual de usuario
-│   └── ui/FormBits.jsx         # campos, toggles, visor de scripts
+│   └── ui/
+│       ├── FormBits.jsx        # campos, toggles, visor de scripts
+│       └── StepLayout.jsx      # diseño por pasos (asistente y añadir clientes)
 ├── context/
 │   └── SessionContext.jsx      # servidor + lista de usuarios (sessionStorage)
 ├── hooks/

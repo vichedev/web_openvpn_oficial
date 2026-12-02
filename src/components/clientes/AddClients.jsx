@@ -13,16 +13,20 @@
 //  red y las IP, un icono (WhereToFind) abre una guia de donde mirar en Winbox.
 //  Con eso se generan el script (CA + /ppp secret con el perfil de los que ya
 //  existen y su IP) y los .ovpn.
+//
+//  Mismo diseño por pasos que el asistente (ui/StepLayout), sin scroll largo:
+//  /agregar-clientes/servidor -> usuarios -> script -> perfiles.
 //  Tiene su propia sesion (ver App: SessionProvider con storageKey
 //  "ovpn-existing"), separada del asistente.
 // ============================================================================
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import { sanitizeObjectName, suggestClientIp, isValidIp } from "../../utils/mikrotikGenerator";
 import { useVpnConfig, addDaysISO, VALID_PRESETS, clientIpError } from "../../hooks/useVpnConfig";
 import ServerFileInput from "./ServerFileInput";
-import { confirmarCierre } from "../wizard/confirmarCierre";
+import { FinishSessionLink } from "../wizard/FinishSession";
+import StepLayout, { SummaryCard } from "../ui/StepLayout";
 import UserManager from "../UserManager";
 import ClientForm from "../ClientForm";
 import { Field, TextInput, SelectField, Callout, ScriptBox } from "../ui/FormBits";
@@ -33,27 +37,25 @@ const VERSIONS = [
   { id: "v7", label: "RouterOS 7.17+" },
 ];
 
-/** Seccion numerada de la pagina. */
-const Section = ({ n, title, description, done, children }) => (
+/** Pasos de esta seccion: cada uno es /agregar-clientes/<id>. */
+const STEPS = [
+  { id: "servidor", n: 1, label: "Servidor", hint: "CA, IP, puerto y red" },
+  { id: "usuarios", n: 2, label: "Usuarios", hint: "Los nuevos y su IP" },
+  { id: "script", n: 3, label: "Script", hint: "Aplicar en el router" },
+  { id: "perfiles", n: 4, label: "Perfiles", hint: "Archivos .ovpn" },
+];
+
+/** Tarjeta del paso actual. */
+const Section = ({ title, description, children }) => (
   <section className="glass glass-topline rounded-2xl overflow-hidden">
-    <header className="flex items-start gap-4 px-5 md:px-6 py-5 border-b border-slate-200/70 dark:border-white/10">
-      <span
-        aria-hidden="true"
-        className={`shrink-0 grid place-items-center w-9 h-9 rounded-full text-sm font-bold transition-colors ${
-          done
-            ? "bg-emerald-500 text-white"
-            : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
-        }`}
-      >
-        {done ? "✓" : n}
-      </span>
+    <header className="px-5 md:px-6 py-5 border-b border-slate-200/70 dark:border-white/10">
       <div className="min-w-0">
         <h2 className="text-lg font-bold text-slate-800 dark:text-white leading-tight">{title}</h2>
         {description && (
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400 leading-snug">
             {description}
           </p>
-        )}
+      )}
       </div>
     </header>
     <div className="px-5 md:px-6 py-5 space-y-5">{children}</div>
@@ -64,7 +66,7 @@ const Section = ({ n, title, description, done, children }) => (
 const WHERE = [
   ["Puerto y protocolo", "PPP → OVPN Servers (7.17+) o PPP → Interface → botón OVPN Server (6 / 7.0–7.16)", "/interface ovpn-server server print"],
   ["CA (unidad de firma)", "System → Certificates: la que tiene flags K y A (llave privada y autoridad). Su .crt suele estar en Files", "/certificate print"],
-  ["Perfil de los usuarios", "PPP → Secrets, columna Profile de un usuario que ya funciona (ej. prof-…)", "/ppp secret print"],
+  ["PPP - Profile", "PPP → Secrets, columna Profile de un usuario que ya funciona (ej. prof-…)", "/ppp secret print"],
   ["Red e IP del router", "PPP → Profiles → ese perfil: Local Address = IP del router; la máscara, en el servidor OVPN (Netmask). La red también está en IP → Firewall → NAT, Src. Address de la regla srcnat", "/ppp profile print"],
   ["Pool (IP automáticas)", "IP → Pool: el rango del Remote Address del perfil. No uses esas IP como fijas", "/ip pool print"],
   ["IP ya ocupadas", "PPP → Secrets (columna Remote Address) y PPP → Active Connections (Address)", "/ppp active print"],
@@ -159,9 +161,8 @@ const AddClients = () => {
     buildRevokeScript,
     markServerDeployed,
     markUsersDeployed,
-    endSession,
   } = useVpnConfig();
-  const navigate = useNavigate();
+  const { paso } = useParams();
   const [touched, setTouched] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState(null);
 
@@ -237,43 +238,63 @@ const AddClients = () => {
 
   const emptyIps = users.filter((u) => !u.deployed && !(u.ip || "").trim()).length;
 
+  const index = STEPS.findIndex((s) => s.id === paso);
+  if (index < 0) return <Navigate to="/agregar-clientes/servidor" replace />;
+  const current = STEPS[index].id;
+  const state = {
+    servidor: serverOk,
+    usuarios: usersOk && users.length > 0,
+    script: Boolean(session.serverDeployed),
+    perfiles: Boolean(session.profilesGenerated),
+  };
+  // Como en el asistente: no se avanza con el paso actual incompleto.
+  const nextDisabled =
+    (current === "servidor" && !serverOk) || (current === "usuarios" && !state.usuarios);
+
+  const proto = isV6 ? "TCP" : session.protocol.toUpperCase();
+  const summary = (
+    <SummaryCard
+      rows={[
+        { label: "Servidor", value: session.publicIp || "—", warn: !session.publicIp },
+        { label: "Puerto", value: `${session.port || "—"}/${proto}` },
+        { label: "CA", value: session.existingCa || "—", warn: !session.existingCa },
+        { label: "Red VPN", value: net.valid ? net.network : session.vpnNetwork || "—" },
+        { label: "Perfil", value: session.existingProfile || "ninguno" },
+        { label: "Usuarios", value: users.length, warn: users.length === 0 },
+      ]}
+    />
+  );
+
   return (
-    <div className="page-bg pt-24 pb-20">
-      <div className="aurora">
-        <span className="aurora-blob b1" />
-        <span className="aurora-blob b2" />
-        <span className="aurora-blob b3" />
-      </div>
-
-      <div className="container mx-auto px-4 relative z-10 max-w-4xl space-y-6">
-        {/* Encabezado */}
-        <header>
-          <span className="eyebrow">Servidor existente</span>
-          <h1 className="mt-3 text-3xl md:text-4xl font-extrabold tracking-tight text-slate-800 dark:text-white">
-            Añadir clientes a un servidor existente
-          </h1>
-          <p className="mt-2 text-slate-600 dark:text-slate-300 max-w-3xl">
-            Para routers que ya tienen su VPN funcionando. Escribe los datos que ya tiene el
-            router: los usuarios nuevos se firman con <strong>su CA</strong>, se conectan a{" "}
-            <strong>su IP pública y puerto</strong>, y cada uno recibe una{" "}
-            <strong>IP fija de su red</strong>, la que el NAT ya deja salir. No se crea ni se
-            modifica nada más.
-          </p>
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            ¿Vas a montar una VPN desde cero?{" "}
-            <Link to="/asistente/servidor" className="font-semibold text-sky-600 dark:text-sky-400 hover:underline">
-              Usa el asistente de servidor nuevo
-            </Link>
-            .
-          </p>
-        </header>
-
-        {/* 1. Datos del servidor */}
+    <StepLayout
+      eyebrow="Servidor existente"
+      navLabel="Pasos para añadir clientes"
+      title="Añadir clientes a un servidor existente"
+      description="Los usuarios nuevos se firman con la CA del router y se conectan a su IP pública y puerto, en la red que el NAT ya deja salir. No se crea ni se modifica nada más."
+      steps={STEPS}
+      state={state}
+      current={current}
+      basePath="/agregar-clientes"
+      summary={summary}
+      footer={<FinishSessionLink to="/agregar-clientes/servidor" />}
+      prev={STEPS[index - 1]}
+      next={STEPS[index + 1]}
+      nextDisabled={nextDisabled}
+    >
+      {/* 1. Datos del servidor */}
+      {current === "servidor" && (
         <Section
-          n={1}
           title="Datos del servidor"
-          description="Los que ya tiene el router y usan los clientes actuales."
-          done={serverOk}
+          description={
+            <>
+              Los que ya tiene el router y usan los clientes actuales. ¿Vas a montar una VPN desde
+              cero?{" "}
+              <Link to="/asistente/servidor" className="font-semibold text-sky-600 dark:text-sky-400 hover:underline">
+                Usa el asistente de servidor nuevo
+              </Link>
+              .
+            </>
+          }
         >
           <div>
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
@@ -396,7 +417,7 @@ const AddClients = () => {
               />
             </Field>
             <Field
-              label="Perfil PPP de los usuarios"
+              label="PPP - Profile"
               hint="El de los que ya existen (PPP → Secrets, columna Profile). Los nuevos quedan iguales; sin IP escrita, su pool les da una."
             >
               <TextInput
@@ -484,13 +505,13 @@ const AddClients = () => {
             </div>
           </details>
         </Section>
+      )}
 
-        {/* 2. Usuarios nuevos */}
+      {/* 2. Usuarios nuevos */}
+      {current === "usuarios" && (
         <Section
-          n={2}
           title="Usuarios nuevos"
-          description="Solo los que vas a crear, cada uno con una IP libre de la red."
-          done={usersOk && users.length > 0}
+          description="Solo los que vas a crear. Con perfil, su IP puede quedar automática (del pool)."
         >
           <UserManager
             users={users}
@@ -564,13 +585,13 @@ const AddClients = () => {
             </Callout>
           )}
         </Section>
+      )}
 
-        {/* 3. Script */}
+      {/* 3. Script */}
+      {current === "script" && (
         <Section
-          n={3}
           title="Script para el router"
           description="Súbelo a Files e impórtalo. Comprueba la CA antes de crear nada."
-          done={Boolean(session.serverDeployed)}
         >
           {!serverOk || !usersOk ? (
             <Callout tone="blue" icon="ℹ️" title="Completa los pasos anteriores">
@@ -658,13 +679,13 @@ const AddClients = () => {
             </div>
           )}
         </Section>
+      )}
 
-        {/* 4. Perfiles */}
+      {/* 4. Perfiles */}
+      {current === "perfiles" && (
         <Section
-          n={4}
           title="Perfiles .ovpn"
           description={`Apuntan a ${session.publicIp || "la IP pública"}:${session.port || "puerto"} y llevan la CA ${names.ca}.`}
-          done={Boolean(session.profilesGenerated)}
         >
           {users.length > 0 ? (
             <ClientForm />
@@ -674,20 +695,8 @@ const AddClients = () => {
             </p>
           )}
         </Section>
-
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() =>
-              confirmarCierre({ users, endSession, navigate, to: "/agregar-clientes" })
-            }
-            className="px-5 py-2.5 rounded-xl text-sm font-bold text-rose-600 dark:text-rose-300 border-2 border-rose-400/60 bg-rose-500/10 hover:bg-rose-500 hover:text-white transition-colors"
-          >
-            ↺ Empezar de nuevo
-          </button>
-        </div>
-      </div>
-    </div>
+      )}
+    </StepLayout>
   );
 };
 

@@ -95,6 +95,7 @@ const STEPS = [
     ],
     list: [
       "Puedes soltar los archivos en varias tandas: se van acumulando.",
+      "Las opciones de los perfiles están plegadas en «Ajustes avanzados»: los valores por defecto sirven y su título resume lo elegido.",
       "«Incluir usuario y contraseña dentro del .ovpn»: cómodo, pero quien abra el archivo las verá. Desactívalo si vas a repartirlos por correo o mensajería; OpenVPN las pedirá al conectar y la VPN funciona igual.",
       "«Enviar todo el tráfico por la VPN»: desactívalo para túnel dividido e indica qué redes deben ir por el túnel.",
       "El ZIP incluye además credenciales.csv (tabla de usuarios y contraseñas) y LEEME.txt (instrucciones para quien recibe el perfil).",

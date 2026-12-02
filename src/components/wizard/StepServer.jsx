@@ -368,7 +368,7 @@ const StepServer = () => {
       </section>
 
       {/* Ajustes avanzados */}
-      <details className="glass rounded-2xl p-5 md:p-6">
+      <details open className="glass rounded-2xl p-5 md:p-6">
         <summary className="cursor-pointer font-bold text-slate-800 dark:text-white">
           Ajustes avanzados
           <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">

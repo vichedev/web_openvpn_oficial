@@ -49,6 +49,10 @@ function App() {
                       PROPIA sesion, para no mezclar datos con el asistente. */}
                   <Route
                     path="/agregar-clientes"
+                    element={<Navigate to="/agregar-clientes/servidor" replace />}
+                  />
+                  <Route
+                    path="/agregar-clientes/:paso"
                     element={
                       <SessionProvider storageKey="ovpn-existing" mode="existing">
                         <AddClients />
